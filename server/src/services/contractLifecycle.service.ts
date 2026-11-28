@@ -354,23 +354,31 @@ export const contractLifecycleService = {
         if (terminated.count !== 1) {
           throw new AppError('Hợp đồng không còn ở trạng thái có thể chấm dứt', 409);
         }
-        await tx.room.updateMany({
-          where: { id: request.contract.roomId, status: 'RENTED' },
-          data: { status: 'AVAILABLE' },
+        // Hợp đồng EXPIRED có thể đã có người thuê mới trên cùng phòng: chỉ giải phóng
+        // phòng khi không còn hợp đồng ACTIVE nào khác.
+        const activeOther = await tx.contract.findFirst({
+          where: { roomId: request.contract.roomId, id: { not: request.contractId }, status: 'ACTIVE' },
+          select: { id: true },
         });
-        await tx.roomOccupancyDeclaration.updateMany({
-          where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
-          data: { status: 'SUPERSEDED', supersededAt: new Date() },
-        });
-        // Mở lại tin đăng của phòng nếu tin đăng chưa hết hạn
-        await tx.post.updateMany({
-          where: {
-            roomId: request.contract.roomId,
-            status: 'CLOSED',
-            OR: [{ expiredAt: null }, { expiredAt: { gt: new Date() } }],
-          },
-          data: { status: 'APPROVED' },
-        });
+        if (!activeOther) {
+          await tx.room.updateMany({
+            where: { id: request.contract.roomId, status: 'RENTED' },
+            data: { status: 'AVAILABLE' },
+          });
+          await tx.roomOccupancyDeclaration.updateMany({
+            where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
+            data: { status: 'SUPERSEDED', supersededAt: new Date() },
+          });
+          // Mở lại tin đăng của phòng nếu tin đăng chưa hết hạn
+          await tx.post.updateMany({
+            where: {
+              roomId: request.contract.roomId,
+              status: 'CLOSED',
+              OR: [{ expiredAt: null }, { expiredAt: { gt: new Date() } }],
+            },
+            data: { status: 'APPROVED' },
+          });
+        }
       }
 
       return tx.contractTerminationRequest.findUniqueOrThrow({

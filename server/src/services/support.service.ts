@@ -66,7 +66,11 @@ export const supportService = {
     subject: string;
     description: string;
   }) => {
-    if (!data.guestName?.trim() || !data.guestEmail?.trim() || !data.subject?.trim() || !data.description?.trim()) {
+    const isText = (value: unknown): value is string => typeof value === 'string';
+    if (!isText(data.guestName) || !isText(data.guestEmail) || !isText(data.subject) || !isText(data.description)) {
+      throw new AppError('Dữ liệu gửi lên không hợp lệ', 400);
+    }
+    if (!data.guestName.trim() || !data.guestEmail.trim() || !data.subject.trim() || !data.description.trim()) {
       throw new AppError('Vui lòng điền đầy đủ họ tên, email, tiêu đề và nội dung', 400);
     }
     const ticket = await prisma.supportTicket.create({

@@ -113,13 +113,16 @@ export const postService = {
           }
         }
 
-        // Mỗi phòng chỉ được có tối đa 1 tin đăng đang hoạt động.
-        const existingPost = await prisma.post.findFirst({
-          where: { roomId: room.id, status: { in: ['PENDING', 'APPROVED'] } },
-          select: { id: true, title: true },
-        });
-        if (existingPost) {
-          throw new AppError('Phòng này đã có tin đăng đang hoạt động. Mỗi phòng chỉ được đăng 1 tin', 400);
+        // Mỗi phòng chỉ được có tối đa 1 tin CHO THUÊ đang hoạt động. Tin tìm bạn ở ghép
+        // không bị giới hạn bởi tin cho thuê của chủ trọ.
+        if (postType === 'RENT_OUT') {
+          const existingPost = await prisma.post.findFirst({
+            where: { roomId: room.id, postType: 'RENT_OUT', status: { in: ['PENDING', 'APPROVED'] } },
+            select: { id: true, title: true },
+          });
+          if (existingPost) {
+            throw new AppError('Phòng này đã có tin đăng đang hoạt động. Mỗi phòng chỉ được đăng 1 tin', 400);
+          }
         }
       }
       if (roomId && propertyId && room && room.propertyId !== propertyId) {
@@ -282,10 +285,6 @@ export const postService = {
     ];
     const whereClause: Prisma.PostWhereInput = {
       status: 'APPROVED',
-      AND: [
-        ...andConditions,
-        { OR: [{ roomId: null }, { room: { status: 'AVAILABLE' } }] },
-      ],
     };
 
     // Tìm theo từ khóa (Title hoặc Description)
@@ -361,6 +360,10 @@ export const postService = {
     }
 
     // 4. Đếm tổng số lượng (để làm phân trang)
+    whereClause.AND = [
+      ...andConditions,
+      { OR: [{ roomId: null }, { room: { status: 'AVAILABLE' } }] },
+    ];
     const total = await prisma.post.count({ where: whereClause });
 
     // 5. Lấy dữ liệu

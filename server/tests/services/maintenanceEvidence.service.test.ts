@@ -149,6 +149,14 @@ describe('maintenanceEvidenceService — phân quyền ảnh công việc', () =
   it('thợ không có quan hệ với việc đã giao KHÔNG xem được', async () => {
     await expect(canViewTaskEvidence({ id: 'staff-2', role: 'STAFF' }, assignedTask)).resolves.toBe(false);
   });
+
+  it('thợ bị từ chối KYC mất quyền xem ảnh kể cả khi đã ứng tuyển hoặc đang được giao', async () => {
+    mocks.kycFindUnique.mockResolvedValue({ status: 'REJECTED' });
+    mocks.applicationFindUnique.mockResolvedValue({ id: 'application-1' });
+
+    await expect(canViewTaskEvidence({ id: 'staff-1', role: 'STAFF' }, assignedTask)).resolves.toBe(false);
+    await expect(canViewTaskEvidence({ id: 'staff-2', role: 'STAFF' }, { ...assignedTask, assignedStaffId: 'staff-2' })).resolves.toBe(false);
+  });
 });
 
 describe('maintenanceEvidenceService — payload', () => {
