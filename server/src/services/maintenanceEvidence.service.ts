@@ -146,16 +146,17 @@ export const canViewTaskEvidence = async (
 ): Promise<boolean> => {
   if (isAdmin(viewer.role)) return true;
   if (task.landlordId === viewer.id) return true;
-  if (task.assignedStaffId === viewer.id) return true;
   if (viewer.role !== 'STAFF') return false;
+  // KYC bị thu hồi/từ chối thì mất quyền xem ảnh, kể cả với việc đang được giao hoặc đã ứng tuyển.
+  if (!isKycApproved(await loadKycState(viewer.id))) return false;
+  if (task.assignedStaffId === viewer.id) return true;
 
   const application = await prisma.maintenanceTaskApplication.findUnique({
     where: { taskId_staffId: { taskId: task.id, staffId: viewer.id } },
     select: { id: true },
   });
   if (application) return true;
-  if (task.status !== 'OPEN') return false;
-  return isKycApproved(await loadKycState(viewer.id));
+  return task.status === 'OPEN';
 };
 
 /**

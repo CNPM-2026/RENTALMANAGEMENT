@@ -346,6 +346,16 @@ export const contractService = {
     if (status === 'EXPIRED' && contract.endDate && new Date(contract.endDate) > new Date()) {
       throw new AppError('Hợp đồng chưa đến ngày kết thúc, không thể đánh dấu hết hạn', 400);
     }
+    if (status === 'EXPIRED' && !contract.endDate) {
+      throw new AppError('Hợp đồng vô thời hạn không thể đánh dấu hết hạn', 400);
+    }
+    if (status === 'TERMINATED' && (contract.status === 'ACTIVE' || contract.status === 'SUSPENDED')) {
+      throw new AppError(
+        'Chấm dứt hợp đồng đang hiệu lực phải tạo yêu cầu chấm dứt và được Admin duyệt',
+        400,
+        'TERMINATION_REQUIRES_ADMIN',
+      );
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       let cancelled: Awaited<ReturnType<typeof roomDemandService.cancelOpenDemand>> = {

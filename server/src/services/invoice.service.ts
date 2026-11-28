@@ -435,27 +435,48 @@ export const invoiceService = {
     if (role === 'LANDLORD') {
       whereClause.room = { property: { landlordId: userId } };
     } else if (role === 'TENANT') {
+      // Người thuê chỉ thấy hóa đơn của chính mình, và hóa đơn của phòng trong
+      // khoảng thời gian họ có hợp đồng ACTIVE (kể cả khi họ là người ở ghép).
       const userContracts = await prisma.contract.findMany({
         where: { tenantId: userId, status: 'ACTIVE' },
-        select: { roomId: true },
+        select: { roomId: true, startDate: true, endDate: true },
       });
       const userDeclarations = await prisma.roomOccupancyDeclaration.findMany({
-        where: { tenantId: userId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
-        select: { roomId: true },
+        where: { tenantId: userId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null, contract: { status: 'ACTIVE' } },
+        select: { roomId: true, contract: { select: { startDate: true, endDate: true } } },
       });
-      const userRoomIds = Array.from(new Set([
-        ...userContracts.map((c) => c.roomId),
-        ...userDeclarations.map((d) => d.roomId),
-      ]));
+      const windows = new Map<string, Array<{ start: Date; end: Date | null }>>();
+      const addWindow = (roomId: string, start: Date, end: Date | null) => {
+        windows.set(roomId, [...(windows.get(roomId) ?? []), { start, end }]);
+      };
+      for (const c of userContracts) addWindow(c.roomId, c.startDate, c.endDate);
+      for (const d of userDeclarations) if (d.contract) addWindow(d.roomId, d.contract.startDate, d.contract.endDate);
 
-      if (userRoomIds.length > 0) {
-        whereClause.OR = [
-          { tenantId: userId },
-          { roomId: { in: userRoomIds } },
-        ];
+      const roomIds = Array.from(windows.keys());
+      if (roomIds.length > 0) {
+        whereClause.OR = [{ tenantId: userId }, { roomId: { in: roomIds } }];
       } else {
         whereClause.tenantId = userId;
       }
+
+      const rows = await prisma.invoice.findMany({
+        where: whereClause,
+        include: {
+          room: { include: { property: { select: { name: true } } } },
+          tenant: { select: { fullName: true, phone: true } },
+        },
+        orderBy: [{ year: 'desc' }, { month: 'desc' }],
+      });
+      return rows
+        .filter((inv) => {
+          if (inv.tenantId === userId) return true;
+          const periodStart = new Date(inv.year, inv.month - 1, 1);
+          const periodEnd = new Date(inv.year, inv.month, 0, 23, 59, 59, 999);
+          return (windows.get(inv.roomId) ?? []).some(
+            (w) => w.start <= periodEnd && (!w.end || w.end >= periodStart),
+          );
+        })
+        .map((inv) => (inv.tenantId === userId ? inv : { ...inv, tenant: null }));
     } else {
       throw new AppError('Role không được phép xem hóa đơn cá nhân', 403);
     }

@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => {
     contractFindFirst: vi.fn(),
     declarationFindFirst: vi.fn(),
     declarationFindMany: vi.fn(),
+    declarationCount: vi.fn(),
     declarationUpdateMany: vi.fn(),
     declarationFindUniqueOrThrow: vi.fn(),
     notify: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock('../../src/config/db', () => ({
       findMany: mocks.declarationFindMany,
       updateMany: mocks.declarationUpdateMany,
       findUniqueOrThrow: mocks.declarationFindUniqueOrThrow,
+      count: mocks.declarationCount,
     },
   },
 }));
@@ -398,6 +400,32 @@ describe('occupancyService.resolveVerifiedOccupancy', () => {
     });
 
     expect(result).toBeNull();
+  });
+
+  it('khai báo mới đang chờ xác minh thì bản đã VERIFIED trước đó vẫn được dùng', async () => {
+    mocks.declarationFindMany.mockResolvedValue([
+      {
+        id: 'd-old',
+        occupants: 3,
+        status: 'SUPERSEDED',
+        verifiedAt: new Date('2026-01-05T00:00:00Z'),
+        supersededAt: new Date('2026-02-10T00:00:00Z'),
+      },
+    ]);
+    mocks.declarationCount.mockResolvedValue(1);
+
+    const result = await occupancyService.resolveVerifiedOccupancy({
+      roomId: ROOM_ID,
+      tenantId: TENANT_ID,
+      month: 2,
+      year: 2026,
+    });
+
+    expect(result).toEqual({
+      declarationId: 'd-old',
+      occupants: 3,
+      verifiedAt: new Date('2026-01-05T00:00:00Z'),
+    });
   });
 });
 

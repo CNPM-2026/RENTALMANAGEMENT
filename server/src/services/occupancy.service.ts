@@ -340,8 +340,16 @@ export const occupancyService = {
       orderBy: [{ verifiedAt: 'desc' }, { declaredAt: 'desc' }],
     });
 
+    // Khai báo mới đang chờ xác minh thì bản đã xác minh trước đó vẫn có hiệu lực:
+    // việc khai lại không được làm giảm tiền nước trước khi chủ trọ xác minh.
+    const hasPendingReplacement = (await prisma.roomOccupancyDeclaration.count({
+      where: { roomId: params.roomId, tenantId: params.tenantId, status: 'PENDING', supersededAt: null },
+    })) > 0;
     const applicable = candidates.find(
-      (row) => !row.supersededAt || row.supersededAt.getTime() > periodEnd.getTime(),
+      (row) =>
+        !row.supersededAt ||
+        row.supersededAt.getTime() > periodEnd.getTime() ||
+        hasPendingReplacement,
     );
     if (!applicable || applicable.verifiedAt === null) return null;
 
