@@ -65,7 +65,7 @@ describe('admin updateUserStatus', () => {
     expect(mocks.tx.user.update).toHaveBeenCalledWith({
       where: { id: 'user-2' },
       data: { isActive: false, authVersion: { increment: 1 } },
-      select: { id: true, email: true, fullName: true, role: true, isActive: true },
+      select: { id: true, email: true, fullName: true, phone: true, role: true, isActive: true },
     });
     expect(mocks.tx.refreshToken.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-2', revokedAt: null },
