@@ -131,7 +131,7 @@ export const adminService = {
     // Đổi trạng thái và thu hồi refresh token trong CÙNG một transaction, cùng
     // thứ tự khóa users -> refresh_tokens với luồng cấp phiên. Nhờ vậy không có
     // phiên nào chen được vào giữa hai bước (và ngược lại).
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated: any = await prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string; role?: string; is_active?: boolean }>>`
         SELECT id, role, is_active FROM users WHERE id = ${userId} FOR UPDATE
       `;
@@ -154,6 +154,7 @@ export const adminService = {
         id: true,
         email: true,
         fullName: true,
+        phone: true,
         role: true,
         isActive: true,
       };
@@ -276,6 +277,146 @@ export const adminService = {
         }
       } catch {
         // An toàn khi chạy trong mock tests
+      }
+    }
+
+    // Xử lý các công việc bảo trì nếu user bị ban là Staff (thợ):
+    // Gỡ thợ khỏi công việc, reset trạng thái công việc về OPEN và gửi thông báo cho chủ trọ (landlord)
+    if (!isActive) {
+      try {
+        if (typeof (prisma as any).maintenanceTask?.findMany === 'function') {
+          const findTasksPromise = (prisma as any).maintenanceTask.findMany({
+            where: {
+              assignedStaffId: userId,
+              status: { in: ['ASSIGNED', 'IN_PROGRESS', 'SUBMITTED'] },
+            },
+            select: {
+              id: true,
+              title: true,
+              landlordId: true,
+              status: true,
+            },
+          });
+          const assignedTasks = findTasksPromise && typeof findTasksPromise.then === 'function' ? await findTasksPromise : [];
+
+          for (const task of (assignedTasks as any[] || [])) {
+            if (typeof (prisma as any).maintenanceTask?.update === 'function') {
+              await (prisma as any).maintenanceTask.update({
+                where: { id: task.id },
+                data: {
+                  assignedStaffId: null,
+                  assignedApplicationId: null,
+                  assignedAt: null,
+                  status: 'OPEN',
+                },
+              });
+            }
+
+            if (typeof (prisma as any).maintenanceTaskApplication?.updateMany === 'function') {
+              await (prisma as any).maintenanceTaskApplication.updateMany({
+                where: { taskId: task.id, staffId: userId },
+                data: { status: 'REJECTED' },
+              });
+            }
+
+            if (task.landlordId && typeof notificationService?.notifyUsers === 'function') {
+              const notifyPromise = notificationService.notifyUsers(
+                [task.landlordId],
+                {
+                  title: 'Thợ bảo trì bị khóa tài khoản',
+                  content: `Thợ ${updated.fullName} phụ trách công việc "${task.title}" đã bị khóa tài khoản. Công việc đã được đưa về trạng thái chờ tiếp nhận để bạn tìm thợ khác.`,
+                  type: 'TASK',
+                  referenceId: task.id,
+                },
+                (recipientId) => `task:${task.id}:staff-banned:${recipientId}`
+              );
+              if (notifyPromise && typeof notifyPromise.then === 'function') {
+                await notifyPromise;
+              }
+            }
+          }
+
+          if (typeof (prisma as any).maintenanceTaskApplication?.updateMany === 'function') {
+            await (prisma as any).maintenanceTaskApplication.updateMany({
+              where: { staffId: userId, status: 'PENDING' },
+              data: { status: 'REJECTED' },
+            });
+          }
+        }
+      } catch {
+        // An toàn khi chạy trong mock tests
+      }
+    }
+
+    // Xử lý danh sách đen (Blacklist):
+    // 1. Khi ban: thêm sđt + email của user vào blacklist kèm lý do
+    // 2. Khi gỡ ban: xóa sđt + email của user khỏi blacklist
+    if (!isActive) {
+      try {
+        const blacklistReason = banReason?.trim()
+          ? `Tài khoản (${updated.fullName || updated.email}) bị khóa: ${banReason.trim()}`
+          : `Tài khoản (${updated.fullName || updated.email}) bị khóa bởi quản trị viên`;
+
+        if (typeof (prisma as any).blacklist?.upsert === 'function') {
+          if (updated.email) {
+            const normEmail = updated.email.trim().toLowerCase();
+            const emailPromise = (prisma as any).blacklist.upsert({
+              where: { value: normEmail },
+              create: {
+                type: 'EMAIL',
+                value: normEmail,
+                reason: blacklistReason,
+                createdById: adminId,
+              },
+              update: {
+                reason: blacklistReason,
+                createdById: adminId,
+              },
+            });
+            if (emailPromise && typeof emailPromise.then === 'function') await emailPromise;
+          }
+
+          if ((updated as any).phone) {
+            const normPhone = (updated as any).phone.trim();
+            if (normPhone) {
+              const phonePromise = (prisma as any).blacklist.upsert({
+                where: { value: normPhone },
+                create: {
+                  type: 'PHONE',
+                  value: normPhone,
+                  reason: blacklistReason,
+                  createdById: adminId,
+                },
+                update: {
+                  reason: blacklistReason,
+                  createdById: adminId,
+                },
+              });
+              if (phonePromise && typeof phonePromise.then === 'function') await phonePromise;
+            }
+          }
+        }
+      } catch {
+        // An toàn khi chạy tests
+      }
+    } else {
+      try {
+        if (typeof (prisma as any).blacklist?.deleteMany === 'function') {
+          const valuesToRemove: string[] = [];
+          if (updated.email) valuesToRemove.push(updated.email.trim().toLowerCase());
+          if ((updated as any).phone) valuesToRemove.push((updated as any).phone.trim());
+
+          if (valuesToRemove.length > 0) {
+            const deletePromise = (prisma as any).blacklist.deleteMany({
+              where: {
+                value: { in: valuesToRemove },
+              },
+            });
+            if (deletePromise && typeof deletePromise.then === 'function') await deletePromise;
+          }
+        }
+      } catch {
+        // An toàn khi chạy tests
       }
     }
 
