@@ -5,6 +5,7 @@ import {
   SESSION_KEY,
   clearAuthSession,
   getAuthToken,
+  getCurrentUser,
   getSessionExpiresAt,
   isSessionExpired,
 } from "@/lib/auth";
@@ -17,11 +18,23 @@ import {
  * - Lắng nghe `storage` để nhiều tab cùng đăng xuất khi một tab đăng xuất; nghe
  *   `focus`/`visibilitychange` để tab bị treo (timer bị throttle) vẫn kiểm tra
  *   lại hạn phiên ngay khi được mở.
+ * - Khóa chặt tài khoản bị ban: chỉ duy nhất route /support là được phép truy cập.
  * - Không phụ thuộc API: mất mạng vẫn tự đăng xuất đúng hạn.
  */
 export function SessionGuard() {
   React.useEffect(() => {
     let timer: number | undefined;
+
+    const checkBanned = () => {
+      const user = getCurrentUser();
+      if (user && user.isActive === false) {
+        if (typeof window !== "undefined" && !window.location.pathname.startsWith("/support")) {
+          window.location.replace("/support?banned=1");
+          return true;
+        }
+      }
+      return false;
+    };
 
     const expire = () => {
       clearAuthSession();
@@ -31,6 +44,7 @@ export function SessionGuard() {
     };
 
     const schedule = () => {
+      if (checkBanned()) return;
       if (timer) window.clearTimeout(timer);
       if (!getAuthToken()) return;
       if (isSessionExpired()) {

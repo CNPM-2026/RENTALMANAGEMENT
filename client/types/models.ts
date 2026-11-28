@@ -413,6 +413,8 @@ export interface Contract {
     avatarUrl?: string | null;
     role: string;
     isPrimary: boolean;
+    isOriginalPrimary?: boolean;
+    isTemporaryPrimary?: boolean;
     status?: string;
     joinedAt?: string;
     isActive?: boolean;

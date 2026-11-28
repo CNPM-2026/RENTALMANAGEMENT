@@ -199,6 +199,24 @@ function RoomDetailContent() {
             </div>
           </div>
         )}
+        {(post?.status === "CLOSED" || post?.room?.status === "RENTED") && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="rounded-md bg-amber-100 p-2 text-amber-700">
+                <Info className="size-5" />
+              </span>
+              <div>
+                <p className="font-bold text-sm">Phòng đã có người thuê nên tin sẽ không hiển thị công khai</p>
+                <p className="text-xs text-amber-800">
+                  Phòng này hiện đã được cho thuê. Tin đăng sẽ tự động được hiển thị lại công khai khi hợp đồng của phòng kết thúc.
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-800 border border-amber-300">
+              Phòng đã cho thuê
+            </span>
+          </div>
+        )}
 
         {/* =======================================================================
             1. BREADCRUMBS & TOP TITLE BAR (Figma Node 44:63105)

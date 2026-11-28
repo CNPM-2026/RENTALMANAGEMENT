@@ -61,6 +61,10 @@ export default function LandlordListingsPage() {
       setError("Mô tả phải có ít nhất 10 ký tự.");
       return;
     }
+    if (images.length === 0) {
+      setError("Vui lòng tải lên ít nhất 1 hình ảnh thực tế của phòng trọ khi đăng tin.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {

@@ -69,6 +69,9 @@ export const postService = {
   },
   createPost: async (authorId: string, data: any, files: Express.Multer.File[]) => {
     const { title, description, postType, propertyId, roomId, price, expiredAt } = data;
+    if (postType === 'RENT_OUT' && (!files || files.length === 0)) {
+      throw new AppError('Vui lòng tải lên ít nhất 1 hình ảnh khi đăng tin cho thuê trọ', 400);
+    }
     const bannedKeywords = await prisma.contentFilterKeyword.findMany({ select: { keyword: true } });
     const content = `${title ?? ""} ${description ?? ""}`.toLocaleLowerCase("vi-VN");
     const matchedKeyword = bannedKeywords.find(({ keyword }) => content.includes(keyword));

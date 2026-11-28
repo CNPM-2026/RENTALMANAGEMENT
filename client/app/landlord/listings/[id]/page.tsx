@@ -16,6 +16,7 @@ import {
   Building,
   Sparkles,
   ExternalLink,
+  Info,
   X,
   ChevronLeft,
   ChevronRight,
@@ -272,6 +273,27 @@ function LandlordListingDetailContent() {
               <h3 className="text-base font-bold text-[#9a6a12]">Bài đăng đang chờ xét duyệt</h3>
               <p className="text-sm text-[#7a540f] leading-relaxed">
                 Bài đăng đã được gửi lên hệ thống và đang chờ Quản trị viên kiểm tra nội dung trước khi xuất hiện trên trang tìm phòng công khai.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {post.status === "CLOSED" && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+          <div className="flex items-start gap-3.5">
+            <div className="size-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <Info className="size-6" />
+            </div>
+            <div className="flex-1 space-y-1">
+              <div className="flex items-center gap-2">
+                <h3 className="text-base font-bold text-amber-900">Phòng đã có người thuê nên tin sẽ không hiển thị công khai</h3>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-300">
+                  ĐÃ ĐƯỢC THUÊ
+                </span>
+              </div>
+              <p className="text-sm text-amber-800 leading-relaxed">
+                Phòng trọ này hiện đang có hợp đồng thuê hoạt động. Hệ thống tự động ẩn tin khỏi danh sách công khai. Khi hợp đồng của phòng hết hạn hoặc được chấm dứt, bài đăng sẽ tự động được hiển thị lại công khai tới tất cả mọi người.
               </p>
             </div>
           </div>
