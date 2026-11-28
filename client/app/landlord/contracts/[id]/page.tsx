@@ -259,8 +259,14 @@ export default function LandlordContractDetailPage() {
                               <Badge variant="error" size="sm">Bị ban</Badge>
                             )}
                           </div>
-                          {person.isPrimary ? (
-                            <Badge variant={isBanned ? "neutral" : "success"} size="sm">Người thuê chính (Chủ HĐ)</Badge>
+                          {person.isOriginalPrimary ? (
+                            <Badge variant="neutral" size="sm">Chủ HĐ gốc</Badge>
+                          ) : person.isTemporaryPrimary ? (
+                            <Badge variant="warning" size="sm">Chủ HĐ tạm thời</Badge>
+                          ) : person.isPrimary ? (
+                            <Badge variant={isBanned ? "neutral" : "success"} size="sm">
+                              {isBanned ? "Chủ HĐ (Bị ban)" : "Người thuê chính (Chủ HĐ)"}
+                            </Badge>
                           ) : (
                             <Badge variant="neutral" size="sm">Bạn ở ghép</Badge>
                           )}

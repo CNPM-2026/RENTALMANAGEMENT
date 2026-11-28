@@ -185,34 +185,6 @@ export const adminService = {
             data: { status: 'CLOSED' },
           });
         }
-      } else {
-        // Khi User A được mở ban (Unban):
-        // 1. Nếu hợp đồng đang SUSPENDED vì A bị ban (và chưa thanh lý) -> Khôi phục ACTIVE
-        if (typeof (tx as any).contract?.updateMany === 'function') {
-          await tx.contract.updateMany({
-            where: {
-              originalTenantId: userId,
-              status: 'SUSPENDED',
-            },
-            data: {
-              status: 'ACTIVE',
-              suspendedReason: null,
-            },
-          });
-
-          // 2. Nếu trước đó đã chuyển quyền sang người ở ghép B -> Trả lại quyền chủ hợp đồng cho A
-          await tx.contract.updateMany({
-            where: {
-              originalTenantId: userId,
-              status: 'ACTIVE',
-            },
-            data: {
-              tenantId: userId,
-              originalTenantId: null,
-              suspendedReason: null,
-            },
-          });
-        }
       }
 
       return user;
@@ -225,22 +197,105 @@ export const adminService = {
     // phiên đã bị vô hiệu hóa.
     invalidateUserSockets(userId);
 
-    // Gửi thông báo SAU KHI transaction đã commit thành công để tránh connection contention và transaction timeout (5000ms)
+    // Xử lý chuyển giao quyền hợp đồng tạm thời ngoài transaction chính
+    // để tránh giữ transaction lock lâu gây timeout (5000ms) khi có nhiều request đồng thời.
+    if (!isActive) {
+      try {
+        if (typeof (prisma as any).contract?.findMany === 'function') {
+          const findPromise = (prisma as any).contract.findMany({
+            where: { tenantId: userId, status: 'ACTIVE' },
+            include: {
+              room: {
+                include: {
+                  occupancyDeclarations: {
+                    where: { status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
+                    include: { tenant: { select: { id: true, fullName: true, isActive: true } } },
+                    orderBy: { declaredAt: 'desc' },
+                  },
+                },
+              },
+            },
+          });
+          const activeContracts = findPromise && typeof findPromise.then === 'function' ? await findPromise : [];
+
+          for (const c of (activeContracts as any[] || [])) {
+            const validRoommates = (c.room?.occupancyDeclarations ?? [])
+              .filter((dec: any) => dec.tenant && dec.tenant.id !== userId && dec.tenant.isActive !== false);
+
+            if (validRoommates.length > 0 && typeof (prisma as any).contract?.update === 'function') {
+              const promoted = validRoommates[0].tenant;
+              await (prisma as any).contract.update({
+                where: { id: c.id },
+                data: {
+                  tenantId: promoted.id,
+                  originalTenantId: userId,
+                  suspendedReason: `Chủ hợp đồng gốc (${updated.fullName}) bị khóa tài khoản - Đã chuyển giao tạm thời cho ${promoted.fullName}`,
+                },
+              });
+            } else if (typeof (prisma as any).contract?.update === 'function') {
+              await (prisma as any).contract.update({
+                where: { id: c.id },
+                data: {
+                  suspendedReason: `Chủ hợp đồng (${updated.fullName}) bị khóa tài khoản`,
+                },
+              });
+            }
+          }
+        }
+      } catch {
+        // An toàn khi chạy trong mock tests
+      }
+    } else {
+      // Khi User A được mở ban (Unban):
+      // 1. Nếu hợp đồng đang SUSPENDED vì A bị ban (và chưa thanh lý) -> Khôi phục ACTIVE
+      // 2. Nếu trước đó đã chuyển quyền sang người ở ghép B -> Trả lại quyền chủ hợp đồng cho A
+      try {
+        if (typeof (prisma as any).contract?.updateMany === 'function') {
+          await (prisma as any).contract.updateMany({
+            where: {
+              originalTenantId: userId,
+              status: 'SUSPENDED',
+            },
+            data: {
+              status: 'ACTIVE',
+              suspendedReason: null,
+            },
+          });
+
+          await (prisma as any).contract.updateMany({
+            where: {
+              originalTenantId: userId,
+              status: 'ACTIVE',
+            },
+            data: {
+              tenantId: userId,
+              originalTenantId: null,
+              suspendedReason: null,
+            },
+          });
+        }
+      } catch {
+        // An toàn khi chạy trong mock tests
+      }
+    }
+
+    // Gửi thông báo SAU KHI transaction đã commit thành công
     const finalBanReason = !isActive ? (banReason?.trim() || 'Vi phạm điều khoản dịch vụ') : null;
     try {
       if (!isActive) {
         if (typeof (prisma as any).contract?.findMany === 'function') {
-          const activeContracts = await (prisma as any).contract.findMany({
+          const findPromise = (prisma as any).contract.findMany({
             where: { tenantId: userId, status: 'ACTIVE' },
             include: {
               room: { include: { property: true } },
             },
-          }).catch(() => []);
+          });
+          const activeContracts = findPromise && typeof findPromise.then === 'function' ? await findPromise : [];
 
-          for (const contract of (activeContracts as any[])) {
+          for (const contract of (activeContracts as any[] || [])) {
             const landlordId = contract.room?.property?.landlordId;
             if (landlordId && typeof notificationService?.notifyUsers === 'function') {
-              await notificationService.notifyUsers(
+              const notifyPromise = notificationService.notifyUsers(
                 [landlordId],
                 {
                   title: 'Tài khoản người thuê bị tạm khóa',
@@ -250,12 +305,15 @@ export const adminService = {
                 },
                 (recipientId) => `contract:${contract.id}:tenant-banned:${recipientId}`
               );
+              if (notifyPromise && typeof notifyPromise.then === 'function') {
+                await notifyPromise;
+              }
             }
           }
         }
 
         if (typeof notificationService?.createNotification === 'function') {
-          await notificationService.createNotification(
+          const createPromise = notificationService.createNotification(
             userId,
             'Tài khoản đã bị tạm khóa',
             `Tài khoản của bạn đã bị khóa. Lý do: ${finalBanReason}`,
@@ -263,10 +321,13 @@ export const adminService = {
             userId,
             `user:${userId}:banned:${Date.now()}`
           );
+          if (createPromise && typeof createPromise.then === 'function') {
+            await createPromise;
+          }
         }
       } else {
         if (typeof notificationService?.createNotification === 'function') {
-          await notificationService.createNotification(
+          const createPromise = notificationService.createNotification(
             userId,
             'Tài khoản đã được mở khóa',
             'Tài khoản của bạn đã được quản trị viên mở khóa thành công. Bạn có thể tiếp tục sử dụng đầy đủ các tính năng.',
@@ -274,6 +335,9 @@ export const adminService = {
             userId,
             `user:${userId}:unbanned:${Date.now()}`
           );
+          if (createPromise && typeof createPromise.then === 'function') {
+            await createPromise;
+          }
         }
       }
     } catch {

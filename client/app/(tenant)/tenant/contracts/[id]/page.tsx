@@ -459,8 +459,14 @@ function TenantContractDetailContent() {
                           {isBanned && (
                             <Badge variant="error" size="sm">Bị ban</Badge>
                           )}
-                          {member.isPrimary ? (
-                            <Badge variant={isBanned ? "neutral" : "success"} size="sm">Người thuê chính</Badge>
+                          {member.isOriginalPrimary ? (
+                            <Badge variant="neutral" size="sm">Chủ HĐ gốc</Badge>
+                          ) : member.isTemporaryPrimary ? (
+                            <Badge variant="warning" size="sm">Chủ HĐ tạm thời</Badge>
+                          ) : member.isPrimary ? (
+                            <Badge variant={isBanned ? "neutral" : "success"} size="sm">
+                              {isBanned ? "Chủ HĐ (Bị ban)" : "Người thuê chính"}
+                            </Badge>
                           ) : (
                             <Badge variant="neutral" size="sm">Bạn ở ghép</Badge>
                           )}

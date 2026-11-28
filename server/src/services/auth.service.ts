@@ -112,7 +112,16 @@ const claimUnverifiedAccount = async (user: User, identity: GoogleIdentity): Pro
 
     if (!locked.isActive) {
       const msg = locked.banReason ? `Tài khoản đã bị khóa. Lý do: ${locked.banReason}` : 'Tài khoản đã bị khóa';
-      throw new AppError(msg, 403, 'ACCOUNT_BANNED');
+      const bannedUser = {
+        id: locked.id,
+        email: locked.email,
+        fullName: locked.fullName,
+        role: locked.role,
+        avatarUrl: locked.avatarUrl,
+        isActive: false,
+        banReason: locked.banReason,
+      };
+      throw new AppError(msg, 403, 'ACCOUNT_BANNED', { user: bannedUser });
     }
     // Request khác đã claim trước: không thu hồi token, không ghi audit.
     if (locked.isEmailVerified) return { claimed: false, user: locked };
@@ -253,7 +262,16 @@ const issueSession = async (userId: string, verify?: (locked: User) => void) => 
 
     if (!locked.isActive) {
       const msg = locked.banReason ? `Tài khoản đã bị khóa. Lý do: ${locked.banReason}` : 'Tài khoản đã bị khóa';
-      throw new AppError(msg, 403, 'ACCOUNT_BANNED');
+      const bannedUser = {
+        id: locked.id,
+        email: locked.email,
+        fullName: locked.fullName,
+        role: locked.role,
+        avatarUrl: locked.avatarUrl,
+        isActive: false,
+        banReason: locked.banReason,
+      };
+      throw new AppError(msg, 403, 'ACCOUNT_BANNED', { user: bannedUser });
     }
     if (!locked.isEmailVerified) throw new AppError('Vui lòng xác minh email trước khi đăng nhập', 403);
     verify?.(locked);

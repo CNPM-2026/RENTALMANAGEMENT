@@ -142,11 +142,15 @@ export const contractService = {
       if (roomIds.length > 0 || contractIds.length > 0) {
         whereClause.OR = [
           { tenantId: userId },
+          { originalTenantId: userId },
           ...(contractIds.length > 0 ? [{ id: { in: contractIds } }] : []),
           ...(roomIds.length > 0 ? [{ roomId: { in: roomIds }, status: 'ACTIVE' }] : []),
         ];
       } else {
-        whereClause.tenantId = userId;
+        whereClause.OR = [
+          { tenantId: userId },
+          { originalTenantId: userId },
+        ];
       }
     } else if (role === 'ADMIN') {
       // Admin is intentionally allowed to review all contracts.
@@ -181,6 +185,17 @@ export const contractService = {
       orderBy: { createdAt: 'desc' }
     });
 
+    const originalTenantIds = Array.from(
+      new Set(contracts.map((c) => c.originalTenantId).filter(Boolean) as string[])
+    );
+    const originalTenants = originalTenantIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: originalTenantIds } },
+          select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true, isActive: true, banReason: true },
+        })
+      : [];
+    const originalTenantMap = new Map(originalTenants.map((u) => [u.id, u]));
+
     // `isExpired` là giá trị SUY RA, không ghi ngược status: hợp đồng có thể vẫn
     // ACTIVE trong DB cho tới khi chủ trọ/người thuê chọn ký tiếp hoặc chấm dứt.
     // Nhờ vậy UI hiển thị đúng "đã đến hạn" mà không cần job nền đổi trạng thái.
@@ -188,29 +203,102 @@ export const contractService = {
     return contracts.map((contract) => {
       const declarations = contract.room?.occupancyDeclarations ?? [];
       const primaryTenantId = contract.tenantId;
+      const originalTenant = contract.originalTenantId ? originalTenantMap.get(contract.originalTenantId) : null;
+      const isPrimaryBanned = (contract.tenant as any)?.isActive === false;
+
+      // Tìm bạn ở ghép hợp lệ gần nhất nếu chủ hợp đồng hiện tại bị ban và chưa được gán originalTenantId
+      const validRoommates = declarations
+        .filter((dec) => dec.tenant && dec.tenant.id !== primaryTenantId && (dec.tenant as any).isActive !== false);
+      const autoPromotedTenant = (!originalTenant && isPrimaryBanned && validRoommates.length > 0)
+        ? validRoommates[0].tenant
+        : null;
+      const autoPromotedJoinedAt = (!originalTenant && isPrimaryBanned && validRoommates.length > 0)
+        ? validRoommates[0].declaredAt
+        : null;
 
       const coTenants = [
-        // 1. Người đứng tên hợp đồng (Người thuê chính)
-        ...(contract.tenant
+        // 1. Nếu có chủ hợp đồng gốc bị ban:
+        ...(originalTenant
           ? [
               {
-                id: contract.tenant.id,
-                fullName: contract.tenant.fullName,
-                phone: contract.tenant.phone,
-                email: contract.tenant.email,
-                avatarUrl: contract.tenant.avatarUrl,
-                role: 'PRIMARY_TENANT',
-                isPrimary: true,
-                status: 'ACTIVE',
-                isActive: (contract.tenant as any).isActive !== false,
-                banReason: (contract.tenant as any).banReason || null,
+                id: originalTenant.id,
+                fullName: originalTenant.fullName,
+                phone: originalTenant.phone,
+                email: originalTenant.email,
+                avatarUrl: originalTenant.avatarUrl,
+                role: 'ORIGINAL_PRIMARY_TENANT',
+                isPrimary: false,
+                isOriginalPrimary: true,
+                status: 'BANNED',
+                isActive: false,
+                banReason: originalTenant.banReason || 'Tài khoản đã bị tạm khóa',
                 joinedAt: contract.startDate,
               },
             ]
-          : []),
-        // 2. Những người ở ghép trong cùng phòng (khai báo cư trú)
+          : isPrimaryBanned && autoPromotedTenant
+            ? [
+                {
+                  id: contract.tenant.id,
+                  fullName: contract.tenant.fullName,
+                  phone: contract.tenant.phone,
+                  email: contract.tenant.email,
+                  avatarUrl: contract.tenant.avatarUrl,
+                  role: 'ORIGINAL_PRIMARY_TENANT',
+                  isPrimary: false,
+                  isOriginalPrimary: true,
+                  status: 'BANNED',
+                  isActive: false,
+                  banReason: (contract.tenant as any).banReason || 'Tài khoản đã bị tạm khóa',
+                  joinedAt: contract.startDate,
+                },
+              ]
+            : []),
+        // 2. Người đang đứng tên hợp đồng / Người được đôn lên tạm thời
+        ...(autoPromotedTenant
+          ? [
+              {
+                id: autoPromotedTenant.id,
+                fullName: autoPromotedTenant.fullName,
+                phone: autoPromotedTenant.phone,
+                email: autoPromotedTenant.email,
+                avatarUrl: autoPromotedTenant.avatarUrl,
+                role: 'PRIMARY_TENANT',
+                isPrimary: true,
+                isTemporaryPrimary: true,
+                status: 'ACTIVE',
+                isActive: true,
+                banReason: null,
+                joinedAt: autoPromotedJoinedAt || contract.startDate,
+              },
+            ]
+          : contract.tenant && (!originalTenant || contract.tenant.id !== originalTenant.id)
+            ? [
+                {
+                  id: contract.tenant.id,
+                  fullName: contract.tenant.fullName,
+                  phone: contract.tenant.phone,
+                  email: contract.tenant.email,
+                  avatarUrl: contract.tenant.avatarUrl,
+                  role: 'PRIMARY_TENANT',
+                  isPrimary: true,
+                  isTemporaryPrimary: Boolean(contract.originalTenantId),
+                  isOriginalPrimary: isPrimaryBanned,
+                  status: isPrimaryBanned ? 'BANNED' : 'ACTIVE',
+                  isActive: !isPrimaryBanned,
+                  banReason: (contract.tenant as any).banReason || null,
+                  joinedAt: contract.startDate,
+                },
+              ]
+            : []),
+        // 3. Những người ở ghép trong cùng phòng (khai báo cư trú)
         ...declarations
-          .filter((dec) => dec.tenant && dec.tenant.id !== primaryTenantId)
+          .filter(
+            (dec) =>
+              dec.tenant &&
+              dec.tenant.id !== primaryTenantId &&
+              (!originalTenant || dec.tenant.id !== originalTenant.id) &&
+              (!autoPromotedTenant || dec.tenant.id !== autoPromotedTenant.id)
+          )
           .map((dec) => ({
             id: dec.tenant.id,
             fullName: dec.tenant.fullName,
@@ -293,14 +381,20 @@ export const contractService = {
           where: { roomId: contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
           data: { status: 'SUPERSEDED', supersededAt: new Date() },
         });
-        // Mở lại tin đăng của phòng nếu tin đăng chưa hết hạn
+        // Mở lại tin đăng của phòng khi hợp đồng kết thúc/chấm dứt:
+        // Cập nhật updatedAt = thời điểm hủy/kết thúc hợp đồng và gia hạn expiredAt để hiển thị công khai cho mọi người
+        const now = new Date();
+        const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
         await tx.post.updateMany({
           where: {
             roomId: contract.roomId,
             status: 'CLOSED',
-            OR: [{ expiredAt: null }, { expiredAt: { gt: new Date() } }],
           },
-          data: { status: 'APPROVED' },
+          data: {
+            status: 'APPROVED',
+            updatedAt: now,
+            expiredAt: futureExpiry,
+          },
         });
       }
 
