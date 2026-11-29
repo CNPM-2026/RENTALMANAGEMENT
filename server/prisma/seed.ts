@@ -44,6 +44,41 @@ async function main() {
     },
   });
 
+  // Ten additional accounts per role for local development and test scenarios.
+  const extraTestAccounts: Array<{ role: Role; email: string; id: string }> = [];
+  if (process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development') {
+    const prefixes: Array<{ role: Role; prefix: string }> = [
+      { role: Role.ADMIN, prefix: 'admin' },
+      { role: Role.LANDLORD, prefix: 'landlord' },
+      { role: Role.TENANT, prefix: 'tenant' },
+      { role: Role.STAFF, prefix: 'staff' },
+    ];
+
+    for (const { role, prefix } of prefixes) {
+      for (let index = 1; index <= 10; index += 1) {
+        const suffix = String(index).padStart(2, '0');
+        const email = `${prefix}${suffix}.test@rental.local`;
+        const account = await prisma.user.upsert({
+          where: { email },
+          update: {
+            passwordHash,
+            isActive: true,
+            isEmailVerified: true,
+            role,
+          },
+          create: {
+            email,
+            passwordHash,
+            fullName: `Test ${prefix.charAt(0).toUpperCase()}${prefix.slice(1)} ${suffix}`,
+            role,
+            isEmailVerified: true,
+          },
+        });
+        extraTestAccounts.push({ role, email: account.email, id: account.id });
+      }
+    }
+  }
+
   const property = await prisma.property.findFirst({
     where: { landlordId: landlord.id, name: 'Test Property' },
   }) ?? await prisma.property.create({
@@ -104,6 +139,7 @@ async function main() {
     admin: { id: admin.id, email: admin.email },
     landlord: { id: landlord.id, email: landlord.email },
     tenant: { id: tenant.id, email: tenant.email },
+    extraTestAccounts,
     propertyId: property.id,
     roomId: room.id,
     postId: post.id,

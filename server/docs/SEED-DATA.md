@@ -29,6 +29,20 @@ TestPassword123!
 
 The seed password must not be used for a real deployment.
 
+When running `npm run db:seed` or `npm run db:test:seed`, the selected
+development or test database receives ten additional accounts for each role:
+
+| Role | Email pattern |
+|---|---|
+| ADMIN | `admin01.test@rental.local` through `admin10.test@rental.local` |
+| LANDLORD | `landlord01.test@rental.local` through `landlord10.test@rental.local` |
+| TENANT | `tenant01.test@rental.local` through `tenant10.test@rental.local` |
+| STAFF | `staff01.test@rental.local` through `staff10.test@rental.local` |
+
+All additional test accounts use `TestPassword123!`. They are created only
+when `NODE_ENV` is `development` or `test`; production seeding does not add
+these accounts.
+
 ## Seeded records
 
 | Entity | Seed value |
