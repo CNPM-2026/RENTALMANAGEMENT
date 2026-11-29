@@ -12,7 +12,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET phải dài ít nhất 32 ký tự để bảo mật'),
   // Phiên đăng nhập tối đa 2 giờ (xem `REFRESH_TOKEN_TTL_MS` trong auth.service).
   JWT_EXPIRES_IN: z.string().default('2h'),
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  CORS_ORIGIN: z.string().default('http://localhost:3000','http://localhost:3001'),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
