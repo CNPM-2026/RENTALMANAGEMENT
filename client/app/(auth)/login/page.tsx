@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Home, ArrowRight, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
 import { apiClient, ApiError, getBaseApiUrl } from "@/lib/api";
 import { setAuthSession, getCurrentUser } from "@/lib/auth";
+import { AuthShowcaseSlider } from "@/components/auth/auth-showcase-slider";
 
 function LoginForm() {
   const router = useRouter();
@@ -203,8 +204,9 @@ function LoginForm() {
             />
             <button
               type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#74817b] hover:text-[#203c37] p-1 cursor-pointer"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-[#74817b] hover:text-[#203c37] p-2 rounded-md cursor-pointer"
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -306,6 +308,8 @@ export default function LoginPage() {
             5K-Rental Manager
           </span>
         </div>
+
+        <AuthShowcaseSlider />
 
         <div className="relative z-10 space-y-6">
           <div className="inline-flex items-center px-3 py-1 rounded-[100px] bg-[#eaf2ed] text-[#15594f] text-[12px] font-semibold tracking-wide uppercase">

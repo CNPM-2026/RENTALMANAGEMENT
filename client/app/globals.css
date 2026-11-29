@@ -82,3 +82,9 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #74817b;
 }
+
+/* Hide browser native password reveal icon so custom toggle button works cleanly */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

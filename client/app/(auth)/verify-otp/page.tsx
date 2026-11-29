@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Home, ShieldCheck, CheckCircle2, Info } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api";
 import { setPasswordSetupGrant } from "@/lib/passwordSetupGrant";
+import { AuthShowcaseSlider } from "@/components/auth/auth-showcase-slider";
 
 function VerifyOtpForm() {
   const router = useRouter();
@@ -246,6 +247,8 @@ export default function VerifyOtpPage() {
             5K-Rental Manager
           </span>
         </div>
+
+        <AuthShowcaseSlider />
 
         <div className="relative z-10 space-y-6">
           <div className="inline-flex items-center px-3 py-1 rounded-[100px] bg-[#eaf2ed] text-[#15594f] text-[12px] font-semibold tracking-wide uppercase">
