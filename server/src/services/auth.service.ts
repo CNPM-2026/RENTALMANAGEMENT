@@ -865,13 +865,17 @@ export const authService = {
       throw new AppError('Mật khẩu mới không được trùng với mật khẩu hiện tại', 400, 'PASSWORD_UNCHANGED');
     }
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        passwordHash,
-        authVersion: { increment: 1 },
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash,
+          authVersion: { increment: 1 },
+        },
+      });
+      await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
     });
+    invalidateUserSockets(userId);
     await auditService.record({
       userId,
       action: 'CHANGE_PASSWORD',

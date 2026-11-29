@@ -5,6 +5,8 @@ import { authService } from '../../src/services/auth.service';
 const mocks = vi.hoisted(() => ({
   userFindUnique: vi.fn(),
   userUpdate: vi.fn(),
+  refreshTokenUpdateMany: vi.fn(),
+  transaction: vi.fn(),
   auditRecord: vi.fn(),
 }));
 
@@ -14,8 +16,8 @@ vi.mock('../../src/config/db', () => ({
   default: {
     user: {
       findUnique: mocks.userFindUnique,
-      update: mocks.userUpdate,
     },
+    $transaction: mocks.transaction,
   },
 }));
 
@@ -84,6 +86,10 @@ describe('authService.changePassword', () => {
       passwordHash: hashedOld,
     });
     mocks.userUpdate.mockResolvedValue({ id: 'user-1' });
+    mocks.refreshTokenUpdateMany.mockResolvedValue({ count: 2 });
+    mocks.transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+      fn({ user: { update: mocks.userUpdate }, refreshToken: { updateMany: mocks.refreshTokenUpdateMany } })
+    );
 
     const result = await authService.changePassword('user-1', 'validOldPassword', 'brandNewPassword999');
 
@@ -94,6 +100,10 @@ describe('authService.changePassword', () => {
         passwordHash: expect.any(String),
         authVersion: { increment: 1 },
       }),
+    });
+    expect(mocks.refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
     });
     expect(mocks.auditRecord).toHaveBeenCalledWith(
       expect.objectContaining({

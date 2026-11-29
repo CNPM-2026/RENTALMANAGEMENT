@@ -49,6 +49,11 @@ export const roomSchema = z.object({
   maxOccupants: strictInteger('Số người tối đa không hợp lệ')
     .pipe(z.number().positive().max(50))
     .optional(),
+  floor: z.preprocess(
+    (value) => (value === '' ? null : value),
+    strictInteger('Tầng không hợp lệ').pipe(z.number().min(0).max(200)).nullable().optional(),
+  ),
+  waterBillingType: z.enum(['BY_OCCUPANT', 'BY_METER'], { message: 'Cách tính tiền nước không hợp lệ' }).optional(),
   bedType: z.string().trim().max(100).nullable().optional(),
   balconyDirection: z.string().trim().max(100).nullable().optional(),
   amenityIds: z.array(uuid).max(50).optional(),
@@ -77,6 +82,11 @@ export const roomUpdateSchema = z
     maxOccupants: strictInteger('Số người tối đa không hợp lệ')
       .pipe(z.number().positive('Số người tối đa phải lớn hơn 0').max(50))
       .optional(),
+    floor: z.preprocess(
+      (value) => (value === '' ? null : value),
+      strictInteger('Tầng không hợp lệ').pipe(z.number().min(0).max(200)).nullable().optional(),
+    ),
+    waterBillingType: z.enum(['BY_OCCUPANT', 'BY_METER'], { message: 'Cách tính tiền nước không hợp lệ' }).optional(),
     bedType: z.string().trim().max(100).nullable().optional(),
     balconyDirection: z.string().trim().max(100).nullable().optional(),
     amenityIds: z.array(uuid).max(50).optional(),

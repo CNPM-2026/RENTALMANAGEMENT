@@ -354,29 +354,35 @@ export const contractLifecycleService = {
         if (terminated.count !== 1) {
           throw new AppError('Hợp đồng không còn ở trạng thái có thể chấm dứt', 409);
         }
-        await tx.room.updateMany({
-          where: { id: request.contract.roomId, status: 'RENTED' },
-          data: { status: 'AVAILABLE' },
+        const activeOther = await tx.contract.findFirst({
+          where: { roomId: request.contract.roomId, id: { not: request.contractId }, status: 'ACTIVE' },
+          select: { id: true },
         });
-        await tx.roomOccupancyDeclaration.updateMany({
-          where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
-          data: { status: 'SUPERSEDED', supersededAt: new Date() },
-        });
-        // Mở lại tin đăng của phòng khi hợp đồng kết thúc/chấm dứt:
-        // Cập nhật updatedAt = thời điểm hủy/kết thúc hợp đồng và gia hạn expiredAt để hiển thị công khai cho mọi người
-        const now = new Date();
-        const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-        await tx.post.updateMany({
-          where: {
-            roomId: request.contract.roomId,
-            status: 'CLOSED',
-          },
-          data: {
-            status: 'APPROVED',
-            updatedAt: now,
-            expiredAt: futureExpiry,
-          },
-        });
+        if (!activeOther) {
+          await tx.room.updateMany({
+            where: { id: request.contract.roomId, status: 'RENTED' },
+            data: { status: 'AVAILABLE' },
+          });
+          await tx.roomOccupancyDeclaration.updateMany({
+            where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
+            data: { status: 'SUPERSEDED', supersededAt: new Date() },
+          });
+          // Mở lại tin đăng của phòng khi hợp đồng kết thúc/chấm dứt:
+          // Cập nhật updatedAt = thời điểm hủy/kết thúc hợp đồng và gia hạn expiredAt để hiển thị công khai cho mọi người
+          const now = new Date();
+          const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+          await tx.post.updateMany({
+            where: {
+              roomId: request.contract.roomId,
+              status: 'CLOSED',
+            },
+            data: {
+              status: 'APPROVED',
+              updatedAt: now,
+              expiredAt: futureExpiry,
+            },
+          });
+        }
       }
 
       return tx.contractTerminationRequest.findUniqueOrThrow({

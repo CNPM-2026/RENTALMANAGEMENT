@@ -21,7 +21,7 @@ export const supportController = {
     catch (error) { return next(error); }
   },
   getById: async (req: AuthRequest, res: Response, next: NextFunction) => {
-    try { return res.json({ success: true, data: await supportService.getById(req.user!.id, String(req.params.id)) }); }
+    try { return res.json({ success: true, data: await supportService.getById(req.user!.id, String(req.params.id), req.user!.role === 'ADMIN') }); }
     catch (error) { return next(error); }
   },
   getAll: async (req: AuthRequest, res: Response, next: NextFunction) => {

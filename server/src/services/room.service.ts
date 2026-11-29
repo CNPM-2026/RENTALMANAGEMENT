@@ -44,6 +44,7 @@ export const roomService = {
         area,
         maxOccupants: maxOccupants || 2,
         floor: (data.floor !== undefined && data.floor !== null && data.floor !== '') ? Number(data.floor) : null,
+        ...(data.waterBillingType ? { waterBillingType: data.waterBillingType } : {}),
         bedType: bedType || null,
         balconyDirection: balconyDirection || null,
         // Nếu có truyền amenityIds, tạo các bản ghi trung gian RoomAmenity
@@ -76,6 +77,7 @@ export const roomService = {
     for (const key of [
       'roomNumber',
       'floor',
+      'waterBillingType',
       'priceMonthly',
       'priceYearly',
       'depositAmount',

@@ -34,6 +34,20 @@ export const blacklistService = {
       throw new AppError('Giá trị này đã tồn tại trong danh sách đen', 409);
     }
 
+    const adminMatch = await prisma.user.findFirst({
+      where: {
+        role: 'ADMIN',
+        OR: [
+          { email: { equals: normalizedValue, mode: 'insensitive' } },
+          { phone: { equals: normalizedValue } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (adminMatch) {
+      throw new AppError('Không thể đưa tài khoản quản trị vào danh sách đen', 400);
+    }
+
     const blacklistEntry = await prisma.blacklist.create({
       data: {
         type: data.type,
