@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Home, ArrowRight, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api";
 import { Role } from "@/types/models";
+import { AuthShowcaseSlider } from "@/components/auth/auth-showcase-slider";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -87,6 +88,8 @@ export default function RegisterPage() {
             5K-Rental Manager
           </span>
         </div>
+
+        <AuthShowcaseSlider />
 
         <div className="relative z-10 space-y-6">
           <div className="inline-flex items-center px-3 py-1 rounded-[100px] bg-[#eaf2ed] text-[#15594f] text-[12px] font-semibold tracking-wide uppercase">
@@ -245,8 +248,10 @@ export default function RegisterPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#74817b] hover:text-[#203c37] p-1 cursor-pointer"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-[#74817b] hover:text-[#203c37] p-2 rounded-md cursor-pointer"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -258,15 +263,26 @@ export default function RegisterPage() {
               <label className="block text-[13px] font-semibold text-[#203c37] mb-1.5">
                 Xác nhận mật khẩu <span className="text-[#991b1b]">*</span>
               </label>
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Nhập lại mật khẩu"
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-[8px] bg-white border border-[#e2e7e1] text-[14px] text-[#203c37] placeholder:text-[#74817b] outline-none focus:border-[#15594f] focus:ring-1 focus:ring-[#15594f]"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Nhập lại mật khẩu"
+                  className="w-full min-h-[46px] px-3.5 py-2.5 pr-11 rounded-[8px] bg-white border border-[#e2e7e1] text-[14px] text-[#203c37] placeholder:text-[#74817b] outline-none focus:border-[#15594f] focus:ring-1 focus:ring-[#15594f]"
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 z-10 text-[#74817b] hover:text-[#203c37] p-2 rounded-md cursor-pointer"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
             </div>
 
             {/* Terms checkbox */}

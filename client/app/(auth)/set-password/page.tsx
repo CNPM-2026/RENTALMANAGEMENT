@@ -197,9 +197,10 @@ function SetPasswordForm() {
             />
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#74817b] hover:text-[#203c37] cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 p-2 rounded-md text-[#74817b] hover:text-[#203c37] cursor-pointer"
             >
               {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>

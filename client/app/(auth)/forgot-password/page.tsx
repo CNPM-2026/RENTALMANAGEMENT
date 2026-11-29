@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Home, Mail, ArrowLeft, Info, CheckCircle2 } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api";
+import { AuthShowcaseSlider } from "@/components/auth/auth-showcase-slider";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = React.useState("");
@@ -49,6 +50,8 @@ export default function ForgotPasswordPage() {
             5K-Rental Manager
           </span>
         </div>
+
+        <AuthShowcaseSlider />
 
         <div className="relative z-10 space-y-6">
           <div className="inline-flex items-center px-3 py-1 rounded-[100px] bg-[#eaf2ed] text-[#15594f] text-[12px] font-semibold tracking-wide uppercase">
