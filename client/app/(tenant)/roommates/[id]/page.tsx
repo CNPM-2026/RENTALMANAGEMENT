@@ -153,15 +153,17 @@ function RoommateDetailContent() {
     preference: suggestion.preference ?? null,
     statusNote: suggestion.post.title,
     budgetMonthly: suggestion.post.price ? `${formatCurrency(suggestion.post.price, { showUnit: false })} đ/tháng` : "Thương lượng",
-    targetLocation: suggestion.location?.district
-      ?? suggestion.location?.province
-      ?? suggestion.preference?.currentDistrict
-      ?? suggestion.preference?.preferredDistrict
-      ?? "Chưa cập nhật",
+    targetLocation: [
+      suggestion.location?.ward?.trim() || suggestion.preference?.preferredWard?.trim() || suggestion.preference?.currentWard?.trim(),
+      suggestion.location?.district?.trim() || suggestion.preference?.preferredDistrict?.trim() || suggestion.preference?.currentDistrict?.trim(),
+      suggestion.location?.province?.trim() || suggestion.preference?.preferredProvince?.trim() || suggestion.preference?.currentProvince?.trim(),
+    ]
+      .filter(Boolean)
+      .join(", ") || "Chưa cập nhật",
     moveInDate: suggestion.preference?.moveInDate
       ? new Date(suggestion.preference.moveInDate).toLocaleDateString("vi-VN")
       : "Chưa cập nhật",
-    bio: suggestion.user.bio || "Người dùng chưa cập nhật giới thiệu.",
+    bio: suggestion.user.bio?.trim() || suggestion.preference?.note?.trim() || "Người dùng chưa cập nhật giới thiệu.",
   } : {
     id: candidateId, fullName: "Đang tải hồ sơ", role: "TENANT", age: 0, gender: "Chưa cập nhật",
     occupation: "Chưa cập nhật", avatarUrl: "/images/default-avatar.svg", matchScore: 0,
@@ -658,46 +660,130 @@ function RoommateDetailContent() {
               </div>
 
               <div className="space-y-4">
-                {candidate.lifestyleAnswers.length === 0 ? (
-                  <p className="text-sm text-[#74817b]">Người đăng chưa hoàn thành bài khảo sát lối sống.</p>
-                ) : (
-                  candidate.lifestyleAnswers.map((ans) => {
-                    const hasMyAnswer = ans.myScoreValue !== null && ans.myScoreValue !== undefined;
-                    const diff = hasMyAnswer ? Math.abs((ans.myScoreValue ?? 0) - ans.scoreValue) : null;
-                    const itemScore = diff === 0 ? 100 : diff === 1 ? 50 : diff !== null ? 0 : null;
+                {(() => {
+                  const pref = candidate.preference;
+                  const preferenceSurveyItems: Array<{
+                    key: string;
+                    category: string;
+                    questionText: string;
+                    optionText: string;
+                  }> = [];
 
-                    return (
-                      <div key={ans.questionId} className="space-y-2.5 border-b border-[#e2e7e1]/60 pb-4 last:border-0 last:pb-0">
-                        <div className="flex items-start justify-between gap-3">
+                  if (pref) {
+                    if (pref.sleepSchedule) {
+                      preferenceSurveyItems.push({
+                        key: "pref-sleep",
+                        category: "THÓI QUEN",
+                        questionText: "Giờ giấc sinh hoạt và đi ngủ thường ngày",
+                        optionText: SLEEP_SCHEDULE_LABELS[pref.sleepSchedule] ?? pref.sleepSchedule,
+                      });
+                    }
+                    if (pref.cleanlinessLevel !== null && pref.cleanlinessLevel !== undefined) {
+                      const cleanLabel =
+                        pref.cleanlinessLevel >= 4
+                          ? "Rất sạch sẽ, gọn gàng"
+                          : pref.cleanlinessLevel === 3
+                            ? "Trung bình, giữ vệ sinh chung"
+                            : "Thoải mái, không khắt khe";
+                      preferenceSurveyItems.push({
+                        key: "pref-cleanliness",
+                        category: "VỆ SINH",
+                        questionText: "Mức độ sạch sẽ và ngăn nắp mong muốn",
+                        optionText: `Mức ${pref.cleanlinessLevel}/5 — ${cleanLabel}`,
+                      });
+                    }
+                    if (pref.petAllowed !== null && pref.petAllowed !== undefined) {
+                      preferenceSurveyItems.push({
+                        key: "pref-pet",
+                        category: "LỐI SỐNG",
+                        questionText: "Bạn có nuôi hoặc đồng ý sống chung với thú cưng không?",
+                        optionText: pref.petAllowed ? "Có (Yêu thú cưng)" : "Không nuôi thú cưng",
+                      });
+                    }
+                    if (pref.smokingAllowed !== null && pref.smokingAllowed !== undefined) {
+                      preferenceSurveyItems.push({
+                        key: "pref-smoking",
+                        category: "LỐI SỐNG",
+                        questionText: "Thói quen hút thuốc lá",
+                        optionText: pref.smokingAllowed ? "Có hút ngoài ban công" : "Tuyệt đối không hút thuốc",
+                      });
+                    }
+                    if (pref.preferredGender) {
+                      const genderPrefLabel =
+                        pref.preferredGender === "MALE"
+                          ? "Chỉ ở ghép với Nam"
+                          : pref.preferredGender === "FEMALE"
+                            ? "Chỉ ở ghép với Nữ"
+                            : "Không quan trọng (Nam hoặc Nữ)";
+                      preferenceSurveyItems.push({
+                        key: "pref-gender",
+                        category: "TIÊU CHÍ",
+                        questionText: "Ưu tiên giới tính bạn cùng phòng",
+                        optionText: genderPrefLabel,
+                      });
+                    }
+                  }
+
+                  if (preferenceSurveyItems.length === 0 && candidate.lifestyleAnswers.length === 0) {
+                    return <p className="text-sm text-[#74817b]">Người đăng chưa hoàn thành bài khảo sát lối sống.</p>;
+                  }
+
+                  return (
+                    <>
+                      {preferenceSurveyItems.map((item) => (
+                        <div key={item.key} className="space-y-2.5 border-b border-[#e2e7e1]/60 pb-4 last:border-0 last:pb-0">
                           <div className="space-y-1">
                             <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#f7f6f2] text-[#74817b] border border-[#e2e7e1]">
-                              {ans.category}
+                              {item.category}
                             </span>
-                            <p className="text-[14px] font-semibold text-[#203c37]">{ans.questionText}</p>
+                            <p className="text-[14px] font-semibold text-[#203c37]">{item.questionText}</p>
                           </div>
-                          {itemScore !== null && (
-                            <span className="text-[13px] font-bold text-[#15594f] shrink-0">
-                              Hợp {itemScore}%
-                            </span>
-                          )}
-                        </div>
-
-                        <div className={`grid grid-cols-1 ${ans.myOptionText ? "sm:grid-cols-2" : ""} gap-2 text-[12px]`}>
-                          <div className="bg-[#eaf2ed] px-3 py-2 rounded-[6px] border border-[#d2e4d7]">
+                          <div className="bg-[#eaf2ed] px-3 py-2 rounded-[6px] border border-[#d2e4d7] text-[12px]">
                             <span className="text-[#15594f] block font-medium">Lựa chọn của {candidate.fullName}:</span>
-                            <strong className="text-[#203c37]">{ans.optionText}</strong>
+                            <strong className="text-[#203c37]">{item.optionText}</strong>
                           </div>
-                          {ans.myOptionText && (
-                            <div className="bg-[#f7f6f2] px-3 py-2 rounded-[6px] border border-[#e2e7e1]">
-                              <span className="text-[#74817b] block font-medium">Lựa chọn của bạn:</span>
-                              <strong className="text-[#203c37]">{ans.myOptionText}</strong>
-                            </div>
-                          )}
                         </div>
-                      </div>
-                    );
-                  })
-                )}
+                      ))}
+
+                      {candidate.lifestyleAnswers.map((ans) => {
+                        const hasMyAnswer = ans.myScoreValue !== null && ans.myScoreValue !== undefined;
+                        const diff = hasMyAnswer ? Math.abs((ans.myScoreValue ?? 0) - ans.scoreValue) : null;
+                        const itemScore = diff === 0 ? 100 : diff === 1 ? 50 : diff !== null ? 0 : null;
+
+                        return (
+                          <div key={ans.questionId} className="space-y-2.5 border-b border-[#e2e7e1]/60 pb-4 last:border-0 last:pb-0">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-1">
+                                <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#f7f6f2] text-[#74817b] border border-[#e2e7e1]">
+                                  {ans.category}
+                                </span>
+                                <p className="text-[14px] font-semibold text-[#203c37]">{ans.questionText}</p>
+                              </div>
+                              {itemScore !== null && (
+                                <span className="text-[13px] font-bold text-[#15594f] shrink-0">
+                                  Hợp {itemScore}%
+                                </span>
+                              )}
+                            </div>
+
+                            <div className={`grid grid-cols-1 ${ans.myOptionText ? "sm:grid-cols-2" : ""} gap-2 text-[12px]`}>
+                              <div className="bg-[#eaf2ed] px-3 py-2 rounded-[6px] border border-[#d2e4d7]">
+                                <span className="text-[#15594f] block font-medium">Lựa chọn của {candidate.fullName}:</span>
+                                <strong className="text-[#203c37]">{ans.optionText}</strong>
+                              </div>
+                              {ans.myOptionText && (
+                                <div className="bg-[#f7f6f2] px-3 py-2 rounded-[6px] border border-[#e2e7e1]">
+                                  <span className="text-[#74817b] block font-medium">Lựa chọn của bạn:</span>
+                                  <strong className="text-[#203c37]">{ans.myOptionText}</strong>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  );
+                })()}
               </div>
             </Card>
           </div>
