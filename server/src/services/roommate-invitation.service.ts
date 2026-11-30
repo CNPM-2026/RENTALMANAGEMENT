@@ -1,6 +1,7 @@
 import prisma from '../config/db';
 import { AppError } from '../utils/AppError';
 import { notificationService } from './notification.service';
+import { assertKycApproved, loadKycState } from './kycGate.service';
 
 const activeRoommatePostWhere = () => ({
   status: 'APPROVED' as const,
@@ -30,6 +31,9 @@ const findActiveRoommatePost = (authorId: string) =>
 export const roommateInvitationService = {
   create: async (senderId: string, data: { recipientId: string; postId?: string; message?: string; roomId?: string }) => {
     if (senderId === data.recipientId) throw new AppError('Không thể tự gửi lời mời cho chính mình', 400);
+
+    const kycState = await loadKycState(senderId);
+    assertKycApproved(kycState, 'gửi lời mời kết nối ở ghép', 'TENANT_KYC_REQUIRED');
 
     const [recipient, sender] = await Promise.all([
       prisma.user.findFirst({
@@ -226,6 +230,8 @@ export const roommateInvitationService = {
     if (invitation.status !== 'PENDING') throw new AppError('Lời mời đã được xử lý', 400);
 
     if (status === 'ACCEPTED') {
+      const kycState = await loadKycState(userId);
+      assertKycApproved(kycState, 'chấp nhận lời mời ở ghép', 'TENANT_KYC_REQUIRED');
       return roommateInvitationService.accept(invitation);
     }
 

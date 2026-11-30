@@ -4,6 +4,7 @@ import { PostType, Prisma } from '@prisma/client';
 import { storageService } from './storage.service';
 import { notificationService } from './notification.service';
 import { auditService } from './audit.service';
+import { assertKycApproved, loadKycState } from './kycGate.service';
 
 export const postService = {
   getById: async (postId: string, user?: { id: string; role: string }) => {
@@ -69,6 +70,10 @@ export const postService = {
   },
   createPost: async (authorId: string, data: any, files: Express.Multer.File[]) => {
     const { title, description, postType, propertyId, roomId, price, expiredAt } = data;
+    if (postType === 'FIND_ROOMMATE') {
+      const kycState = await loadKycState(authorId);
+      assertKycApproved(kycState, 'đăng tin tìm bạn ở ghép', 'TENANT_KYC_REQUIRED');
+    }
     if (postType === 'RENT_OUT' && process.env.NODE_ENV !== 'test' && (!files || files.length === 0)) {
       throw new AppError('Vui lòng tải lên ít nhất 1 hình ảnh khi đăng tin cho thuê trọ', 400);
     }

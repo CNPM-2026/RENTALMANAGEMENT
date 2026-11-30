@@ -558,6 +558,12 @@ export const matchingService = {
       });
 
       const roomOccupants = Array.from(occupantMap.values());
+      const isRoomFull = Boolean(
+        post.room &&
+        post.room.maxOccupants > 0 &&
+        roomOccupants.length >= post.room.maxOccupants,
+      );
+      if (isRoomFull) return null;
 
       return {
         post: {
@@ -638,7 +644,7 @@ export const matchingService = {
         compatibilityPercent,
         isDealBreaker: false,
       };
-    });
+    }).filter((item): item is NonNullable<typeof item> => item !== null);
 
     const resultsByUser = new Map<string, (typeof items)[number]>();
     items.forEach((item) => {
@@ -723,6 +729,17 @@ export const matchingService = {
       },
       include: {
         property: { select: { province: true, district: true, ward: true } },
+        room: {
+          select: {
+            id: true,
+            maxOccupants: true,
+            contracts: { where: { status: 'ACTIVE' }, select: { tenantId: true } },
+            occupancyDeclarations: {
+              where: { status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
+              select: { tenantId: true },
+            },
+          },
+        },
         author: {
           include: {
             profile: true,
@@ -736,6 +753,13 @@ export const matchingService = {
     // B4. Lọc theo tiêu chí của người đang tìm
     const myPreferences = myInfo.roommatePreference;
     const eligiblePosts = roommatePosts.filter((post) => {
+      if (post.room && post.room.maxOccupants > 0) {
+        const occIds = new Set<string>();
+        post.room.contracts.forEach((c) => occIds.add(c.tenantId));
+        post.room.occupancyDeclarations.forEach((d) => occIds.add(d.tenantId));
+        if (occIds.size >= post.room.maxOccupants) return false;
+      }
+
       const candidate = post.author;
       const candidatePreferences = candidate.roommatePreference;
       const price = post.price === null ? null : Number(post.price);
