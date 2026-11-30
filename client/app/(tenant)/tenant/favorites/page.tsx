@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Heart, MapPin, Calendar, ExternalLink, Info, Map } from "lucide-react";
-import { apiClient } from "@/lib/api";
+import { Heart, MapPin, Calendar, ExternalLink, Info, Map, ImageOff } from "lucide-react";
+import { apiClient, resolveMediaUrl } from "@/lib/api";
 import { Favorite } from "@/types/models";
 import { formatPriceCompact } from "@/lib/utils";
 
@@ -208,10 +208,11 @@ export default function TenantFavoritesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {displayedFavorites.map(({ post }) => {
             if (!post) return null;
-            const primaryImg =
+            const rawPrimaryImg =
               post.images?.find((img) => img.isPrimary)?.imageUrl ||
               post.images?.[0]?.imageUrl ||
-              "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&auto=format&fit=crop";
+              null;
+            const primaryImg = rawPrimaryImg ? resolveMediaUrl(rawPrimaryImg) : null;
 
             const isAvailable = post.room?.status === "AVAILABLE";
 
@@ -222,11 +223,18 @@ export default function TenantFavoritesPage() {
               >
                 {/* Image Container with Badges & Un-favorite button */}
                 <div className="relative h-[180px] w-full overflow-hidden bg-[#f7f6f2]">
-                  <img
-                    src={primaryImg}
-                    alt={post.title}
-                    className="size-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
+                  {primaryImg ? (
+                    <img
+                      src={primaryImg}
+                      alt={post.title}
+                      className="size-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <div className="size-full flex flex-col items-center justify-center gap-1.5 text-[#74817b] bg-[#f2ede3]/70">
+                      <ImageOff className="size-7 opacity-60" />
+                      <span className="text-[12px] font-medium">Chưa có hình ảnh</span>
+                    </div>
+                  )}
 
                   {/* Status Badge */}
                   <div className="absolute top-3 left-3">

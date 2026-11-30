@@ -33,7 +33,10 @@ function BookViewingContent() {
   const roomId = (params?.id as string) || "room-ban-mai-1";
 
   // Selected Date & Time Slot
-  const [currentDate] = React.useState(() => new Date());
+  const [today] = React.useState(() => new Date());
+  const [viewMonth, setViewMonth] = React.useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  );
   const [selectedDate, setSelectedDate] = React.useState<number>(() => new Date().getDate());
   const [selectedSlot, setSelectedSlot] = React.useState<string>("16:00 - 17:00");
 
@@ -71,14 +74,41 @@ function BookViewingContent() {
       });
   }, [roomId]);
 
-  const currentMonthName = currentDate.toLocaleDateString("vi-VN", { month: "long", year: "numeric" });
-  const daysInMonth = Array.from({ length: new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate() }, (_, i) => i + 1);
+  const isCurrentMonth =
+    viewMonth.getFullYear() === today.getFullYear() &&
+    viewMonth.getMonth() === today.getMonth();
+
+  const currentMonthName = viewMonth.toLocaleDateString("vi-VN", { month: "long", year: "numeric" });
+  const firstDayOfWeek = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1).getDay();
+  const leadingEmptyDays = Array.from({ length: firstDayOfWeek }, (_, i) => i);
+  const daysInMonth = Array.from(
+    { length: new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate() },
+    (_, i) => i + 1
+  );
+
+  const handlePrevMonth = () => {
+    if (isCurrentMonth) return;
+    const prev = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1);
+    setViewMonth(prev);
+    if (prev.getFullYear() === today.getFullYear() && prev.getMonth() === today.getMonth()) {
+      setSelectedDate((d) => Math.max(d, today.getDate()));
+    } else {
+      setSelectedDate(1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    const next = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1);
+    setViewMonth(next);
+    setSelectedDate(1);
+  };
+
   const isSlotAllowed = React.useCallback((slot: string, day = selectedDate) => {
     const [start] = slot.split(" - ");
     const [hours, minutes] = start.split(":").map(Number);
-    const appointmentStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), day, hours, minutes);
-    return appointmentStart.getTime() >= currentDate.getTime() + 60 * 60 * 1000;
-  }, [currentDate, selectedDate]);
+    const appointmentStart = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), day, hours, minutes);
+    return appointmentStart.getTime() >= today.getTime() + 60 * 60 * 1000;
+  }, [today, viewMonth, selectedDate]);
   const availableSlots = TIME_SLOTS.filter((slot) => isSlotAllowed(slot));
   const activeSlot = isSlotAllowed(selectedSlot) ? selectedSlot : (availableSlots[0] ?? "");
 
@@ -97,7 +127,7 @@ function BookViewingContent() {
         setLoading(false);
         return;
       }
-      const formattedDate = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}T${activeSlot.split(" - ")[0]}:00`;
+      const formattedDate = `${viewMonth.getFullYear()}-${String(viewMonth.getMonth() + 1).padStart(2, "0")}-${String(selectedDate).padStart(2, "0")}T${activeSlot.split(" - ")[0]}:00`;
 
       const resolvedRoomId = post?.roomId || post?.room?.id;
       await apiClient.appointments.create({
@@ -182,16 +212,25 @@ function BookViewingContent() {
               <div className="flex items-center justify-between px-2">
                 <button
                   type="button"
-                  className="size-8 rounded-[6px] hover:bg-[#f7f6f2] flex items-center justify-center text-[#74817b] cursor-pointer"
+                  onClick={handlePrevMonth}
+                  disabled={isCurrentMonth}
+                  aria-label="Tháng trước"
+                  className={`size-8 rounded-[6px] flex items-center justify-center transition-colors ${
+                    isCurrentMonth
+                      ? "text-[#74817b]/35 cursor-not-allowed"
+                      : "hover:bg-[#f7f6f2] text-[#74817b] hover:text-[#203c37] cursor-pointer"
+                  }`}
                 >
                   <ChevronLeft className="size-4" />
                 </button>
-                <span className="text-[14px] font-bold text-[#203c37]">
+                <span className="text-[14px] font-bold text-[#203c37] capitalize">
                   {currentMonthName}
                 </span>
                 <button
                   type="button"
-                  className="size-8 rounded-[6px] hover:bg-[#f7f6f2] flex items-center justify-center text-[#74817b] cursor-pointer"
+                  onClick={handleNextMonth}
+                  aria-label="Tháng sau"
+                  className="size-8 rounded-[6px] hover:bg-[#f7f6f2] flex items-center justify-center text-[#74817b] hover:text-[#203c37] cursor-pointer transition-colors"
                 >
                   <ChevronRight className="size-4" />
                 </button>
@@ -210,8 +249,11 @@ function BookViewingContent() {
 
               {/* Day Cells Grid */}
               <div className="grid grid-cols-7 gap-1 text-center text-[13px]">
+                {leadingEmptyDays.map((emptyIdx) => (
+                  <div key={`empty-${emptyIdx}`} className="h-10" aria-hidden="true" />
+                ))}
                 {daysInMonth.map((day) => {
-                  const isPast = day < currentDate.getDate();
+                  const isPast = isCurrentMonth && day < today.getDate();
                   const isSelected = day === selectedDate;
                   return (
                     <button
@@ -361,7 +403,7 @@ function BookViewingContent() {
                 <div className="py-2 flex justify-between">
                   <span className="text-[#74817b]">Ngày hẹn</span>
                   <span className="font-bold text-[#203c37]">
-                    {new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDate).toLocaleDateString("vi-VN", {
+                    {new Date(viewMonth.getFullYear(), viewMonth.getMonth(), selectedDate).toLocaleDateString("vi-VN", {
                       weekday: "long",
                       day: "numeric",
                       month: "long",

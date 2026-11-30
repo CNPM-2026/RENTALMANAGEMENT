@@ -343,6 +343,7 @@ export default function RoommateDiscoveryPage() {
     propertyName: string;
   }>>([]);
   const [profileReady, setProfileReady] = React.useState<boolean | null>(null);
+  const [userKycApproved, setUserKycApproved] = React.useState<boolean | null>(null);
   const [myRoommatePost, setMyRoommatePost] = React.useState<Post | null>(null);
   const [myPostVersion, setMyPostVersion] = React.useState(0);
   const [focusId, setFocusId] = React.useState<string | null>(null);
@@ -379,6 +380,14 @@ export default function RoommateDiscoveryPage() {
       })
       .catch(() => {
         if (!cancelled) setMyRoommatePost(null);
+      });
+
+    void apiClient.users.getMyKyc()
+      .then((kyc) => {
+        if (!cancelled) setUserKycApproved(kyc?.status === "APPROVED");
+      })
+      .catch(() => {
+        if (!cancelled) setUserKycApproved(false);
       });
 
     void apiClient.contracts.getMyContracts("tenant")
@@ -674,6 +683,20 @@ export default function RoommateDiscoveryPage() {
                 </button>
               </div>
               {postError && <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{postError}</p>}
+              {userKycApproved === false && (
+                <div className="mb-4 rounded-[8px] border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900 space-y-1.5">
+                  <p className="font-semibold">Bạn chưa hoàn tất xác minh danh tính (KYC)</p>
+                  <p className="text-xs text-amber-800">
+                    Để đảm bảo an toàn cộng đồng, bạn cần hoàn tất xác minh danh tính trước khi đăng tin tìm bạn ở ghép.
+                  </p>
+                  <Link
+                    href={currentUser?.role === "LANDLORD" ? "/landlord/kyc" : currentUser?.role === "STAFF" ? "/staff/kyc" : "/tenant/kyc"}
+                    className="inline-block text-xs font-bold text-[#15594f] underline"
+                  >
+                    Xác minh danh tính ngay &rarr;
+                  </Link>
+                </div>
+              )}
               <form onSubmit={handleCreateRoommatePost} className="space-y-4">
                 <input
                   required
@@ -743,7 +766,7 @@ export default function RoommateDiscoveryPage() {
                       className="mt-1 w-full h-11 rounded-[8px] border border-[#e2e7e1] bg-[#f7f6f2] px-3 text-sm font-normal text-[#203c37] outline-none focus:border-[#15594f]"
                     />
                   </label>
-                  <Button type="submit" variant="primary" size="md" disabled={isPosting}>
+                  <Button type="submit" variant="primary" size="md" disabled={isPosting || userKycApproved === false}>
                     {isPosting ? "Đang đăng..." : "Đăng nhu cầu"}
                   </Button>
                 </div>
@@ -1307,7 +1330,8 @@ export default function RoommateDiscoveryPage() {
                 size="sm"
                 loading={isSendingInvite}
                 disabled={Boolean(
-                  !selectedCandidate?.roomId && (currentUser?.role === "LANDLORD" || myRooms.length === 0 || !selectedRoomId)
+                  userKycApproved === false ||
+                  (!selectedCandidate?.roomId && (currentUser?.role === "LANDLORD" || myRooms.length === 0 || !selectedRoomId))
                 )}
                 onClick={handleConfirmSendInvite}
               >
@@ -1318,6 +1342,18 @@ export default function RoommateDiscoveryPage() {
         >
           {selectedCandidate && (
             <div className="space-y-4">
+              {userKycApproved === false && (
+                <div className="rounded-[8px] border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+                  <p className="font-bold">Yêu cầu xác minh danh tính (KYC)</p>
+                  <p>Bạn cần hoàn tất xác minh danh tính (KYC) mới có thể gửi lời mời kết nối ở ghép.</p>
+                  <Link
+                    href={currentUser?.role === "LANDLORD" ? "/landlord/kyc" : currentUser?.role === "STAFF" ? "/staff/kyc" : "/tenant/kyc"}
+                    className="inline-block font-bold text-[#15594f] underline"
+                  >
+                    Xác minh danh tính ngay &rarr;
+                  </Link>
+                </div>
+              )}
               {inviteError && (
                 <div className="rounded-[8px] border border-[#f1c9bf] bg-[#fbeae6] px-3.5 py-2.5 text-sm text-[#a4422c] flex items-center gap-2">
                   <AlertCircle className="size-4 shrink-0" />

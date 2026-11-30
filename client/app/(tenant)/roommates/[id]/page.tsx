@@ -85,12 +85,17 @@ function RoommateDetailContent() {
   const [isSent, setIsSent] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [inviteError, setInviteError] = React.useState<string | null>(null);
+  const [userKycApproved, setUserKycApproved] = React.useState<boolean | null>(null);
 
   const [suggestion, setSuggestion] = React.useState<SuggestedRoommate | null>(null);
 
   React.useEffect(() => {
     const user = getCurrentUser();
     if (user) {
+      apiClient.users.getMyKyc()
+        .then((kyc) => setUserKycApproved(kyc?.status === "APPROVED"))
+        .catch(() => setUserKycApproved(false));
+
       apiClient.contracts.getMyContracts("tenant")
         .then((contracts: Contract[]) => {
           const seen = new Set<string>();
@@ -807,7 +812,8 @@ function RoommateDetailContent() {
               size="sm"
               loading={isSubmitting}
               disabled={Boolean(
-                !candidate.postRoomId && (currentUser?.role === "LANDLORD" || myRooms.length === 0 || !selectedRoomId)
+                userKycApproved === false ||
+                (!candidate.postRoomId && (currentUser?.role === "LANDLORD" || myRooms.length === 0 || !selectedRoomId))
               )}
               onClick={handleSendInvitation}
             >
@@ -817,6 +823,18 @@ function RoommateDetailContent() {
         }
       >
         <div className="space-y-4">
+          {userKycApproved === false && (
+            <div className="rounded-[8px] border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+              <p className="font-bold">Yêu cầu xác minh danh tính (KYC)</p>
+              <p>Bạn cần hoàn tất xác minh danh tính (KYC) mới có thể gửi lời mời kết nối ở ghép.</p>
+              <Link
+                href={currentUser?.role === "LANDLORD" ? "/landlord/kyc" : currentUser?.role === "STAFF" ? "/staff/kyc" : "/tenant/kyc"}
+                className="inline-block font-bold text-[#15594f] underline"
+              >
+                Xác minh danh tính ngay &rarr;
+              </Link>
+            </div>
+          )}
           {inviteError && (
             <div className="rounded-[8px] border border-[#f1c9bf] bg-[#fbeae6] px-3.5 py-2.5 text-sm text-[#a4422c] flex items-center gap-2">
               <AlertCircle className="size-4 shrink-0" />

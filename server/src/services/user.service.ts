@@ -205,6 +205,19 @@ export const userService = {
         createdAt: true,
         profile: { select: { bio: true, occupation: true } },
         kycSubmission: { select: { status: true, permanentAddress: true } },
+        roommatePreference: {
+          select: {
+            currentAddress: true,
+            currentWard: true,
+            currentDistrict: true,
+            currentProvince: true,
+          },
+        },
+        properties: {
+          select: { address: true, ward: true, district: true, province: true },
+          take: 1,
+          orderBy: { createdAt: 'desc' },
+        },
         staffProfile: {
           select: {
             description: true,
@@ -278,6 +291,30 @@ export const userService = {
     } else if (user.kycSubmission?.permanentAddress) {
       const decryptedPermanent = decryptData(user.kycSubmission.permanentAddress);
       displayAddress = maskAddress(decryptedPermanent);
+    } else if (user.roommatePreference) {
+      const prefAddr = [
+        user.roommatePreference.currentAddress,
+        user.roommatePreference.currentWard,
+        user.roommatePreference.currentDistrict,
+        user.roommatePreference.currentProvince,
+      ]
+        .map((s) => s?.trim())
+        .filter(Boolean)
+        .join(', ');
+      if (prefAddr) {
+        displayAddress = maskAddress(prefAddr);
+      }
+    } else if (user.staffProfile?.serviceAddress) {
+      displayAddress = maskAddress(user.staffProfile.serviceAddress);
+    } else if (user.properties?.[0]) {
+      const prop = user.properties[0];
+      const propAddr = [prop.address, prop.ward, prop.district, prop.province]
+        .map((s) => s?.trim())
+        .filter(Boolean)
+        .join(', ');
+      if (propAddr) {
+        displayAddress = maskAddress(propAddr);
+      }
     }
 
     const base = {
