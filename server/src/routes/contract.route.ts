@@ -56,6 +56,16 @@ router.patch(
   authorize('LANDLORD'),
   contractController.confirmDepositRefund,
 );
+router.patch(
+  '/termination-requests/:requestId/sign',
+  authorize('LANDLORD', 'TENANT', 'STAFF', 'ADMIN'),
+  contractController.signTerminationRequest,
+);
+router.patch(
+  '/termination-requests/:requestId/force-terminate',
+  authorize('ADMIN'),
+  contractController.forceTerminateRequest,
+);
 
 // --- Ký tiếp / gia hạn: một bên đề xuất, bên còn lại phản hồi ---
 router.get(

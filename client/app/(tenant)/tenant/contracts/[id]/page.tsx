@@ -61,7 +61,9 @@ function TenantContractDetailContent() {
         contract.status === "EXPIRED" ||
         contract.status === "SUSPENDED" ||
         contract.terminationRequests?.some(
-          (r) => r.status === "PENDING" || r.status === "APPROVED"
+          (r) =>
+            r.status === "PENDING" ||
+            (r.status === "APPROVED" && Boolean(r.landlordSignedAt && r.tenantSignedAt))
         ))
   );
   const cannotSign = isTerminated || isAdminObserver;
@@ -144,7 +146,15 @@ function TenantContractDetailContent() {
             <h1 className="text-2xl font-bold text-[#203c37] tracking-tight">
               Hợp đồng thuê phòng điện tử
             </h1>
-            {contract?.status === "SUSPENDED" ? (
+            {contract?.status === "TERMINATED" || (contract?.status as string) === "CANCELLED" ? (
+              <Badge variant="error" size="md">
+                ĐÃ CHẤM DỨT
+              </Badge>
+            ) : contract?.status === "EXPIRED" ? (
+              <Badge variant="warning" size="md">
+                ĐÃ HẾT HẠN
+              </Badge>
+            ) : contract?.status === "SUSPENDED" ? (
               <Badge variant="error" size="md">
                 TẠM ĐÌNH CHỈ (CHỜ KHÁNG CÁO)
               </Badge>
@@ -241,7 +251,7 @@ function TenantContractDetailContent() {
         <ContractLifecyclePanel
           contract={contract}
           role="TENANT"
-          currentUserId={contract.tenantId}
+          currentUserId={currentUser?.id ?? ""}
           onChanged={reloadContract}
         />
       )}
@@ -514,7 +524,8 @@ function TenantContractDetailContent() {
                 1.2. Diện tích sử dụng riêng: <strong>{room?.area ?? "Chưa cập nhật"} m²</strong>. Hiện trạng bàn giao theo biên bản bàn giao thực tế.
               </p>
               <p>
-                1.3. Mục đích thuê: Dùng làm nơi ở sinh hoạt văn minh, hợp pháp. Số lượng người ở tối đa là 02 người.
+                1.3. Mục đích thuê: Dùng làm nơi ở sinh hoạt văn minh, hợp pháp. Số lượng người ở tối đa là{" "}
+                <strong>{String(room?.maxOccupants ?? 2).padStart(2, "0")} người</strong>.
               </p>
             </section>
 
@@ -524,7 +535,13 @@ function TenantContractDetailContent() {
                 ĐIỀU 2: THỜI HẠN THUÊ VÀ GIÁ THUÊ
               </h3>
               <p>
-                2.1. Thời hạn thuê bắt đầu từ ngày <strong>{contract ? new Date(contract.startDate).toLocaleDateString("vi-VN") : "—"}</strong> đến hết ngày <strong>{contract?.endDate ? new Date(contract.endDate).toLocaleDateString("vi-VN") : "—"}</strong>.
+                2.1. Thời hạn thuê bắt đầu từ ngày{" "}
+                <strong>{contract ? new Date(contract.startDate).toLocaleDateString("vi-VN") : "—"}</strong>{" "}
+                {contract?.endDate ? (
+                  <>đến hết ngày <strong>{new Date(contract.endDate).toLocaleDateString("vi-VN")}</strong>.</>
+                ) : (
+                  <>(Hợp đồng <strong>Vô thời hạn</strong>).</>
+                )}
               </p>
               <p>
                 2.2. Giá thuê phòng theo hợp đồng: <strong>{contract ? formatCurrency(contract.monthlyRent, { showUnit: false }) : "—"} VNĐ / tháng</strong>.
@@ -533,11 +550,55 @@ function TenantContractDetailContent() {
                 2.3. Chi phí dịch vụ sinh hoạt:
               </p>
               <ul className="list-disc pl-5 space-y-1">
-                <li>Tiền điện: <strong>3.500 VNĐ / kWh</strong> (tính theo chỉ số công tơ riêng của phòng).</li>
-                <li>Tiền nước: <strong>15.000 VNĐ / m³</strong> (tính theo chỉ số đồng hồ nước riêng).</li>
-                <li>Phí dịch vụ chung (Thang máy, rác, vệ sinh hành lang, chiếu sáng): <strong>120.000 VNĐ / phòng / tháng</strong>.</li>
-                <li>Internet Wifi cáp quang tốc độ cao: <strong>100.000 VNĐ / phòng / tháng</strong>.</li>
+                <li>
+                  Tiền điện:{" "}
+                  <strong>
+                    {room?.electricityUnitPrice != null
+                      ? `${formatCurrency(Number(room.electricityUnitPrice), { showUnit: false })} VNĐ / kWh`
+                      : "3.500 VNĐ / kWh"}
+                  </strong>{" "}
+                  (tính theo chỉ số công tơ riêng của phòng).
+                </li>
+                <li>
+                  Tiền nước:{" "}
+                  <strong>
+                    {room?.waterUnitPrice != null
+                      ? `${formatCurrency(Number(room.waterUnitPrice), { showUnit: false })} VNĐ / ${room.waterBillingType === "BY_PERSON" ? "người / tháng" : "m³"}`
+                      : "15.000 VNĐ / m³"}
+                  </strong>{" "}
+                  ({room?.waterBillingType === "BY_PERSON" ? "tính theo số người ở đã xác minh" : "tính theo chỉ số đồng hồ nước riêng"}).
+                </li>
+                <li>
+                  Phí dịch vụ chung (Thang máy, rác, vệ sinh hành lang, chiếu sáng):{" "}
+                  <strong>
+                    {room?.serviceFee != null
+                      ? `${formatCurrency(Number(room.serviceFee), { showUnit: false })} VNĐ / phòng / tháng`
+                      : "0 VNĐ / phòng / tháng"}
+                  </strong>.
+                </li>
+                <li>
+                  Internet Wifi cáp quang:{" "}
+                  <strong>
+                    {room?.internetFee != null
+                      ? `${formatCurrency(Number(room.internetFee), { showUnit: false })} VNĐ / phòng / tháng`
+                      : "0 VNĐ / phòng / tháng"}
+                  </strong>.
+                </li>
+                {room?.parkingFee != null && Number(room.parkingFee) > 0 && (
+                  <li>
+                    Phí giữ xe:{" "}
+                    <strong>
+                      {formatCurrency(Number(room.parkingFee), { showUnit: false })} VNĐ / tháng
+                    </strong>.
+                  </li>
+                )}
               </ul>
+              {contract?.terms && (
+                <div className="mt-2 rounded-[8px] border border-[#e2e7e1] bg-[#f7f6f2] p-3 text-[13px]">
+                  <strong className="text-[#15594f] block mb-1">Thỏa thuận / Điều khoản bổ sung:</strong>
+                  <p className="whitespace-pre-line text-[#203c37]">{contract.terms}</p>
+                </div>
+              )}
               <p>
                 2.4. Phương thức thanh toán: Thanh toán định kỳ hàng tháng từ ngày 01 đến ngày 05 qua mã QR VietQR hoặc chuyển khoản ngân hàng trên ứng dụng 5K-Rental Manager.
               </p>

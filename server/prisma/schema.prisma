@@ -1083,6 +1083,9 @@ model ContractTerminationRequest {
   reviewedAt   DateTime? @map("reviewed_at")
   reviewNote   String?   @map("review_note")
 
+  landlordSignedAt DateTime? @map("landlord_signed_at")
+  tenantSignedAt   DateTime? @map("tenant_signed_at")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

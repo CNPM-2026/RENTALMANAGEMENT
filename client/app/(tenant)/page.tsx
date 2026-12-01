@@ -198,16 +198,22 @@ export default function TenantHomePage() {
 
               {/* Social Proof Stack */}
               <div className="flex items-center gap-3 pt-2">
-                <div className="flex -space-x-2 overflow-hidden">
-                  <span className="inline-block size-9 rounded-full ring-2 ring-white bg-[#15594f] text-white text-[11px] font-bold flex items-center justify-center">
-                    LN
-                  </span>
-                  <span className="inline-block size-9 rounded-full ring-2 ring-white bg-[#203c37] text-white text-[11px] font-bold flex items-center justify-center">
-                    TA
-                  </span>
-                  <span className="inline-block size-9 rounded-full ring-2 ring-white bg-[#075985] text-white text-[11px] font-bold flex items-center justify-center">
-                    HN
-                  </span>
+                <div className="flex -space-x-2">
+                  <img
+                    src="/images/social-proof/avatar-1.webp"
+                    alt="Thành viên 1"
+                    className="size-9 rounded-full ring-2 ring-white object-cover bg-[#15594f]"
+                  />
+                  <img
+                    src="/images/social-proof/avatar-2.jpg"
+                    alt="Thành viên 2"
+                    className="size-9 rounded-full ring-2 ring-white object-cover bg-[#203c37]"
+                  />
+                  <img
+                    src="/images/social-proof/avatar-3.webp"
+                    alt="Thành viên 3"
+                    className="size-9 rounded-full ring-2 ring-white object-cover bg-[#075985]"
+                  />
                 </div>
                 <span className="text-[13px] text-[#74817b]">
                   Nền tảng kết nối người thuê và chủ trọ minh bạch

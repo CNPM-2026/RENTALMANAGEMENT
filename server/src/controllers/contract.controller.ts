@@ -137,6 +137,39 @@ export const contractController = {
     }
   },
 
+  signTerminationRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const result = await contractLifecycleService.signTerminationAgreement(
+        lifecycleActor(req),
+        String(req.params.requestId),
+      );
+      return res.status(200).json({
+        success: true,
+        message: 'Đã ký xác nhận đồng thuận chấm dứt hợp đồng',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
+  forceTerminateRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const result = await contractLifecycleService.forceTerminateRequest(
+        lifecycleActor(req),
+        String(req.params.requestId),
+        req.body,
+      );
+      return res.status(200).json({
+        success: true,
+        message: 'Admin đã cưỡng chế chấm dứt hợp đồng thành công',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   createRenewalRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const result = await contractLifecycleService.createRenewalRequest(

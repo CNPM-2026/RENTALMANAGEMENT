@@ -36,6 +36,7 @@ export default function AdminContractsPage() {
   const [notes, setNotes] = React.useState<Record<string, string>>({});
   const [refunds, setRefunds] = React.useState<Record<string, string>>({});
   const [effectiveDates, setEffectiveDates] = React.useState<Record<string, string>>({});
+  const [banTargets, setBanTargets] = React.useState<Record<string, "NONE" | "TENANT" | "LANDLORD">>({});
   const [focusId, setFocusId] = React.useState<string | null>(null);
 
   const load = React.useCallback(async (status: ContractTerminationStatus | "ALL") => {
@@ -122,7 +123,7 @@ export default function AdminContractsPage() {
       });
       setSuccess(
         status === "APPROVED"
-          ? "Đã duyệt chấm dứt hợp đồng và trả phòng về trạng thái trống."
+          ? "Đã duyệt yêu cầu chấm dứt. Đang chờ chữ ký đồng thuận của cả hai bên để hợp đồng chấm dứt hoàn toàn."
           : "Đã từ chối yêu cầu chấm dứt hợp đồng.",
       );
       setNotes((prev) => ({ ...prev, [request.id]: "" }));
@@ -130,6 +131,76 @@ export default function AdminContractsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không xử lý được yêu cầu chấm dứt.");
       await load(statusFilter);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const forceTerminate = async (request: ContractTerminationRequest) => {
+    const note = (notes[request.id] ?? "").trim();
+    if (note.length < 5) {
+      setError("Vui lòng nhập lý do cưỡng chế hủy hợp đồng (ít nhất 5 ký tự).");
+      return;
+    }
+    const deposit = Number(request.contract?.depositPaid ?? 0);
+    const refundAmount =
+      request.reason === "LANDLORD_VIOLATION"
+        ? deposit
+        : Number(refunds[request.id] ?? request.depositRefundAmount ?? 0);
+    if (!Number.isFinite(refundAmount) || refundAmount < 0 || refundAmount > deposit) {
+      setError(`Mức hoàn cọc phải trong khoảng 0 - ${deposit}.`);
+      return;
+    }
+
+    const selectedBanTarget = banTargets[request.id] ?? "NONE";
+    setProcessingId(request.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.contracts.forceTerminateRequest(request.id, {
+        reviewNote: note,
+        refundAmount,
+        ...(selectedBanTarget !== "NONE" ? { banTarget: selectedBanTarget, banReason: note } : {}),
+      });
+      setSuccess(
+        selectedBanTarget !== "NONE"
+          ? `Admin đã cưỡng chế chấm dứt hợp đồng và khóa tài khoản ${selectedBanTarget === "TENANT" ? "Người thuê" : "Chủ trọ"} vi phạm.`
+          : "Admin đã cưỡng chế chấm dứt hợp đồng ngay lập tức và mở lại phòng/tin đăng."
+      );
+      setNotes((prev) => ({ ...prev, [request.id]: "" }));
+      setBanTargets((prev) => ({ ...prev, [request.id]: "NONE" }));
+      await load(statusFilter);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể cưỡng chế hủy hợp đồng.");
+      await load(statusFilter);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const banAccountFromContract = async (
+    request: ContractTerminationRequest,
+    targetRole: "TENANT" | "LANDLORD",
+    targetUserId?: string,
+    targetName?: string,
+  ) => {
+    if (!targetUserId) return;
+    const reason =
+      (notes[request.id] ?? "").trim() ||
+      `Vi phạm nghiêm trọng dẫn đến cưỡng chế hủy hợp đồng phòng ${request.contract?.room?.roomNumber ?? ""}`;
+    if (!window.confirm(`Xác nhận khóa tài khoản ${targetRole === "TENANT" ? "Người thuê" : "Chủ trọ"} "${targetName ?? targetUserId}" và đưa Email/SĐT vào danh sách đen?`)) {
+      return;
+    }
+
+    setProcessingId(request.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.admin.updateUserStatus(targetUserId, false, reason);
+      setSuccess(`Đã khóa tài khoản ${targetName ?? targetUserId} và đưa vào danh sách đen.`);
+      await load(statusFilter);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể khóa tài khoản.");
     } finally {
       setProcessingId(null);
     }
@@ -143,8 +214,8 @@ export default function AdminContractsPage() {
           Duyệt chấm dứt hợp đồng
         </h1>
         <p className="mt-0.5 text-[14px] text-[#74817b]">
-          Kiểm tra bằng chứng, quyết định chấm dứt và mức hoàn cọc. Hợp đồng chỉ chấm dứt sau khi
-          Admin duyệt.
+          Kiểm tra bằng chứng, quyết định chấm dứt và mức hoàn cọc. Sau khi Admin duyệt, cần chữ ký
+          đồng thuận của hai bên — hoặc Admin có thể cưỡng chế hủy ngay lập tức.
         </p>
       </div>
 
@@ -230,15 +301,25 @@ export default function AdminContractsPage() {
                       {contract?.room?.property?.name ?? "Chưa cập nhật"} •{" "}
                       {contract?.room?.property?.address ?? ""}
                     </p>
-                    <p className="text-[12px] text-[#74817b]">
-                      Người thuê:{" "}
+                    <p className="text-[12px] text-[#74817b] flex flex-wrap items-center gap-1.5">
+                      <span>Người thuê:</span>
                       <strong className="text-[#203c37]">
                         {contract?.tenant?.fullName ?? "—"}
-                      </strong>{" "}
-                      • Chủ trọ:{" "}
+                      </strong>
+                      {contract?.tenant?.isActive === false && (
+                        <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                          Đã bị ban
+                        </span>
+                      )}
+                      <span>• Chủ trọ:</span>
                       <strong className="text-[#203c37]">
                         {contract?.room?.property?.landlord?.fullName ?? "—"}
                       </strong>
+                      {contract?.room?.property?.landlord?.isActive === false && (
+                        <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                          Đã bị ban
+                        </span>
+                      )}
                     </p>
                     <p className="text-[11px] text-[#74817b]">
                       Gửi bởi {request.requestedBy?.fullName ?? request.requestedById} (
@@ -359,28 +440,177 @@ export default function AdminContractsPage() {
                         </label>
                       </div>
                     </div>
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        loading={busy}
-                        onClick={() => void review(request, "REJECTED")}
-                        leftIcon={<XCircle className="size-3.5" />}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <select
+                        value={banTargets[request.id] ?? "NONE"}
+                        onChange={(event) =>
+                          setBanTargets((prev) => ({
+                            ...prev,
+                            [request.id]: event.target.value as "NONE" | "TENANT" | "LANDLORD",
+                          }))
+                        }
+                        className="rounded-[8px] border border-[#e2e7e1] bg-[#f7f6f2] px-3 py-1.5 text-[12px] font-medium text-[#203c37] outline-none focus:border-[#a4422c]"
                       >
-                        Từ chối
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        loading={busy}
-                        onClick={() => void review(request, "APPROVED")}
-                        leftIcon={<CheckCircle2 className="size-3.5" />}
-                      >
-                        Duyệt chấm dứt
-                      </Button>
+                        <option value="NONE">Chỉ cưỡng chế hủy (Không ban)</option>
+                        {contract?.tenant?.isActive !== false && (
+                          <option value="TENANT">Cưỡng chế hủy + Ban Người thuê ({contract?.tenant?.fullName ?? "Bên B"})</option>
+                        )}
+                        {contract?.room?.property?.landlord?.isActive !== false && (
+                          <option value="LANDLORD">Cưỡng chế hủy + Ban Chủ trọ ({contract?.room?.property?.landlord?.fullName ?? "Bên A"})</option>
+                        )}
+                      </select>
+
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          loading={busy}
+                          onClick={() => void review(request, "REJECTED")}
+                          leftIcon={<XCircle className="size-3.5" />}
+                        >
+                          Từ chối
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          loading={busy}
+                          onClick={() => void review(request, "APPROVED")}
+                          leftIcon={<CheckCircle2 className="size-3.5" />}
+                        >
+                          Duyệt chấm dứt (Chờ 2 bên ký)
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          loading={busy}
+                          onClick={() => void forceTerminate(request)}
+                          leftIcon={<AlertTriangle className="size-3.5" />}
+                        >
+                          {(banTargets[request.id] ?? "NONE") !== "NONE"
+                            ? "Cưỡng chế hủy & Ban"
+                            : "Cưỡng chế hủy hợp đồng"}
+                        </Button>
+                      </div>
                     </div>
+                  </div>
+                )}
+
+                {request.status === "APPROVED" && (
+                  <div className="space-y-3 border-t border-[#e2e7e1] pt-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+                      <div className={`px-3 py-2 rounded-[6px] border ${request.landlordSignedAt ? "bg-[#eaf2ed] border-[#b2d3c2] text-[#15594f]" : "bg-[#f7f6f2] border-[#e2e7e1] text-[#74817b]"}`}>
+                        <span className="font-semibold block">Bên A (Chủ trọ)</span>
+                        <span>
+                          {request.landlordSignedAt
+                            ? `Đã ký xác nhận (${formatDate(request.landlordSignedAt)})`
+                            : "Chưa ký xác nhận"}
+                        </span>
+                      </div>
+                      <div className={`px-3 py-2 rounded-[6px] border ${request.tenantSignedAt ? "bg-[#eaf2ed] border-[#b2d3c2] text-[#15594f]" : "bg-[#f7f6f2] border-[#e2e7e1] text-[#74817b]"}`}>
+                        <span className="font-semibold block">Bên B (Người thuê)</span>
+                        <span>
+                          {request.tenantSignedAt
+                            ? `Đã ký xác nhận (${formatDate(request.tenantSignedAt)})`
+                            : "Chưa ký xác nhận"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {contract?.status !== "TERMINATED" ? (
+                      <div className="space-y-2 rounded-[8px] border border-[#efc6bb] bg-[#fbeae6]/50 p-3">
+                        <p className="text-[12px] font-semibold text-[#a4422c]">
+                          Hợp đồng đang chờ 2 bên ký đồng thuận. Nếu không hợp tác, Admin có thể cưỡng chế hủy (và ban nếu cần):
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={notes[request.id] ?? ""}
+                            onChange={(event) =>
+                              setNotes((prev) => ({ ...prev, [request.id]: event.target.value }))
+                            }
+                            placeholder="Nhập lý do Admin cưỡng chế hủy (ít nhất 5 ký tự)..."
+                            className="flex-1 rounded-[8px] border border-[#e2e7e1] bg-white px-3 py-2 text-[13px] outline-none focus:border-[#a4422c]"
+                          />
+                          <select
+                            value={banTargets[request.id] ?? "NONE"}
+                            onChange={(event) =>
+                              setBanTargets((prev) => ({
+                                ...prev,
+                                [request.id]: event.target.value as "NONE" | "TENANT" | "LANDLORD",
+                              }))
+                            }
+                            className="rounded-[8px] border border-[#e2e7e1] bg-white px-3 py-2 text-[12px] font-medium text-[#203c37] outline-none focus:border-[#a4422c]"
+                          >
+                            <option value="NONE">Chỉ cưỡng chế hủy</option>
+                            {contract?.tenant?.isActive !== false && (
+                              <option value="TENANT">Cưỡng chế + Ban Người thuê</option>
+                            )}
+                            {contract?.room?.property?.landlord?.isActive !== false && (
+                              <option value="LANDLORD">Cưỡng chế + Ban Chủ trọ</option>
+                            )}
+                          </select>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            loading={busy}
+                            onClick={() => void forceTerminate(request)}
+                            leftIcon={<AlertTriangle className="size-3.5" />}
+                          >
+                            {(banTargets[request.id] ?? "NONE") !== "NONE"
+                              ? "Cưỡng chế & Ban"
+                              : "Cưỡng chế hủy"}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#e2e7e1] bg-[#f7f6f2] p-3">
+                        <span className="text-[12px] font-medium text-[#203c37]">
+                          Hợp đồng đã chấm dứt hoàn toàn. Xử lý khóa tài khoản vi phạm (nếu cần):
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {contract?.tenant?.isActive !== false && (
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              loading={busy}
+                              onClick={() =>
+                                void banAccountFromContract(
+                                  request,
+                                  "TENANT",
+                                  contract?.tenantId,
+                                  contract?.tenant?.fullName,
+                                )
+                              }
+                            >
+                              Ban Người thuê ({contract?.tenant?.fullName ?? "Bên B"})
+                            </Button>
+                          )}
+                          {contract?.room?.property?.landlord?.isActive !== false && (
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              loading={busy}
+                              onClick={() =>
+                                void banAccountFromContract(
+                                  request,
+                                  "LANDLORD",
+                                  contract?.room?.property?.landlordId,
+                                  contract?.room?.property?.landlord?.fullName,
+                                )
+                              }
+                            >
+                              Ban Chủ trọ ({contract?.room?.property?.landlord?.fullName ?? "Bên A"})
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
