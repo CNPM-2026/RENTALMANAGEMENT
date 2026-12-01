@@ -242,8 +242,6 @@ export interface Room {
   depositAmount: number;
   electricityRate?: number | null;
   waterRate?: number | null;
-  electricityUnitPrice?: number | null;
-  waterUnitPrice?: number | null;
   waterBillingType?: string | null;
   internetFee?: number | null;
   serviceFee?: number | null;

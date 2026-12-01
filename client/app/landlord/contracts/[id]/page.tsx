@@ -142,12 +142,21 @@ export default function LandlordContractDetailPage() {
           <p className="text-[12px] text-[#74817b]">
             Cọc {formatCurrency(contract.depositPaid, { showUnit: false })} đ
           </p>
-          <p className="text-[11px] text-[#74817b] mt-1">
-            Điện: {contract.room?.electricityUnitPrice != null ? `${formatCurrency(Number(contract.room.electricityUnitPrice), { showUnit: false })} đ/kWh` : "3.500 đ/kWh"} • Nước:{" "}
-            {contract.room?.waterUnitPrice != null
-              ? `${formatCurrency(Number(contract.room.waterUnitPrice), { showUnit: false })} đ/${contract.room.waterBillingType === "BY_PERSON" ? "người" : "m³"}`
-              : "15.000 đ/m³"}
-          </p>
+          <div className="mt-2 space-y-1 text-[11px] text-[#74817b]">
+            <p>
+              Điện: {contract.room?.electricityRate != null
+                ? `${formatCurrency(Number(contract.room.electricityRate), { showUnit: false })} đ/kWh`
+                : "3.500 đ/kWh (mặc định)"}
+            </p>
+            <p>
+              Nước: {contract.room?.waterRate != null
+                ? `${formatCurrency(Number(contract.room.waterRate), { showUnit: false })} đ/${contract.room.waterBillingType === "BY_METER" ? "m³" : "người/tháng"}`
+                : `15.000 đ/${contract.room?.waterBillingType === "BY_METER" ? "m³" : "người/tháng"} (mặc định)`}
+            </p>
+            <p>Internet: {formatCurrency(Number(contract.room?.internetFee ?? 0), { showUnit: false })} đ/phòng/tháng</p>
+            <p>Dịch vụ: {formatCurrency(Number(contract.room?.serviceFee ?? 0), { showUnit: false })} đ/phòng/tháng</p>
+            <p>Giữ xe: {formatCurrency(Number(contract.room?.parkingFee ?? 0), { showUnit: false })} đ/phòng/tháng</p>
+          </div>
         </div>
       </div>
 

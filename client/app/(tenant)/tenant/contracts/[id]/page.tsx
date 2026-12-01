@@ -569,20 +569,20 @@ function TenantContractDetailContent() {
                 <li>
                   Tiền điện:{" "}
                   <strong>
-                    {room?.electricityUnitPrice != null
-                      ? `${formatCurrency(Number(room.electricityUnitPrice), { showUnit: false })} VNĐ / kWh`
-                      : "3.500 VNĐ / kWh"}
+                    {room?.electricityRate != null
+                      ? `${formatCurrency(Number(room.electricityRate), { showUnit: false })} VNĐ / kWh`
+                      : "3.500 VNĐ / kWh (mặc định)"}
                   </strong>{" "}
                   (tính theo chỉ số công tơ riêng của phòng).
                 </li>
                 <li>
                   Tiền nước:{" "}
                   <strong>
-                    {room?.waterUnitPrice != null
-                      ? `${formatCurrency(Number(room.waterUnitPrice), { showUnit: false })} VNĐ / ${room.waterBillingType === "BY_PERSON" ? "người / tháng" : "m³"}`
-                      : "15.000 VNĐ / m³"}
+                    {room?.waterRate != null
+                      ? `${formatCurrency(Number(room.waterRate), { showUnit: false })} VNĐ / ${room.waterBillingType === "BY_METER" ? "m³" : "người / tháng"}`
+                      : `15.000 VNĐ / ${room?.waterBillingType === "BY_METER" ? "m³" : "người / tháng"} (mặc định)`}
                   </strong>{" "}
-                  ({room?.waterBillingType === "BY_PERSON" ? "tính theo số người ở đã xác minh" : "tính theo chỉ số đồng hồ nước riêng"}).
+                  ({room?.waterBillingType === "BY_METER" ? "tính theo chỉ số đồng hồ nước riêng" : "tính theo số người ở đã xác minh"}).
                 </li>
                 <li>
                   Phí dịch vụ chung (Thang máy, rác, vệ sinh hành lang, chiếu sáng):{" "}
@@ -600,14 +600,14 @@ function TenantContractDetailContent() {
                       : "0 VNĐ / phòng / tháng"}
                   </strong>.
                 </li>
-                {room?.parkingFee != null && Number(room.parkingFee) > 0 && (
-                  <li>
-                    Phí giữ xe:{" "}
-                    <strong>
-                      {formatCurrency(Number(room.parkingFee), { showUnit: false })} VNĐ / tháng
-                    </strong>.
-                  </li>
-                )}
+                <li>
+                  Phí giữ xe:{" "}
+                  <strong>
+                    {room?.parkingFee != null
+                      ? `${formatCurrency(Number(room.parkingFee), { showUnit: false })} VNĐ / phòng / tháng`
+                      : "0 VNĐ / phòng / tháng"}
+                  </strong>.
+                </li>
               </ul>
               {contract?.terms && (
                 <div className="mt-2 rounded-[8px] border border-[#e2e7e1] bg-[#f7f6f2] p-3 text-[13px]">
