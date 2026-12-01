@@ -595,7 +595,12 @@ export const apiClient = {
       ),
     forceTerminateRequest: (
       requestId: string,
-      payload: { reviewNote: string; refundAmount?: number },
+      payload: {
+        reviewNote: string;
+        refundAmount?: number;
+        banTarget?: 'TENANT' | 'LANDLORD' | 'NONE';
+        banReason?: string;
+      },
     ) =>
       apiClient.patch<ContractTerminationRequest>(
         `/contracts/termination-requests/${requestId}/force-terminate`,

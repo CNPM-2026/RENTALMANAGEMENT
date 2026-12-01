@@ -142,8 +142,23 @@ export default function LandlordContractDetailPage() {
           <p className="text-[12px] text-[#74817b]">
             Cọc {formatCurrency(contract.depositPaid, { showUnit: false })} đ
           </p>
+          <p className="text-[11px] text-[#74817b] mt-1">
+            Điện: {contract.room?.electricityUnitPrice != null ? `${formatCurrency(Number(contract.room.electricityUnitPrice), { showUnit: false })} đ/kWh` : "3.500 đ/kWh"} • Nước:{" "}
+            {contract.room?.waterUnitPrice != null
+              ? `${formatCurrency(Number(contract.room.waterUnitPrice), { showUnit: false })} đ/${contract.room.waterBillingType === "BY_PERSON" ? "người" : "m³"}`
+              : "15.000 đ/m³"}
+          </p>
         </div>
       </div>
+
+      {contract.terms && (
+        <div className="rounded-[10px] border border-[#e2e7e1] bg-white p-4 text-[13px] shadow-xs">
+          <p className="font-semibold text-[#15594f] text-[12px] uppercase tracking-wider mb-1">
+            Điều khoản &amp; Thỏa thuận bổ sung
+          </p>
+          <p className="whitespace-pre-line text-[#203c37]">{contract.terms}</p>
+        </div>
+      )}
 
       {/* Thông tin các bên ký kết & Người ở chung phòng */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

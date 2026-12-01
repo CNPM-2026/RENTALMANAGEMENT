@@ -40,6 +40,14 @@ function addYears(dateString: string, years: number) {
   return toDateInput(date);
 }
 
+function addMonths(dateString: string, months: number) {
+  if (!dateString || !months || months <= 0) return "";
+  const date = new Date(`${dateString}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "";
+  date.setMonth(date.getMonth() + months);
+  return toDateInput(date);
+}
+
 export default function LandlordContractsPage() {
   const [contracts, setContracts] = React.useState<Contract[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -233,54 +241,245 @@ export default function LandlordContractsPage() {
         </div>
       )}
       <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Lập hợp đồng mới" size="lg">
-        <form onSubmit={handleCreate} className="grid grid-cols-2 gap-3">
-          <select
-            required
-            value={`${form.roomId}:${form.tenantId}`}
-            onChange={(e) => {
-              const [roomId, tenantId] = e.target.value.split(":");
-              const request = rentalRequests.find((item) => item.roomId === roomId && item.tenantId === tenantId);
-              setForm({
-                ...form,
-                roomId,
-                tenantId,
-                startDate: request?.moveInDate?.slice(0, 10) ?? form.startDate,
-                depositPaid: request?.room?.priceMonthly != null ? String(request.room.priceMonthly) : form.depositPaid,
-                monthlyRent: request?.room?.priceMonthly != null ? String(request.room.priceMonthly) : form.monthlyRent,
-              });
-            }}
-            className="col-span-2 rounded border p-2 text-sm"
-          >
-            <option value="">Chọn yêu cầu thuê đã được duyệt</option>
-            {rentalRequests.map((request) => (
-              <option key={request.id} value={`${request.roomId}:${request.tenantId}`}>
-                Phòng {request.room?.roomNumber ?? request.roomId} · {request.tenant?.fullName ?? "Khách thuê"}
-              </option>
-            ))}
-          </select>
-          <input
-            required
-            type="date"
-            value={form.startDate}
-            min={dateBounds.minStart}
-            max={dateBounds.maxStart}
-            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-            className="rounded border p-2 text-sm"
-          />
-          <input
-            type="date"
-            value={form.endDate}
-            min={form.startDate || dateBounds.defaultEndMin}
-            max={form.startDate ? addYears(form.startDate, 5) : dateBounds.defaultEndMax}
-            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-            className="rounded border p-2 text-sm"
-          />
-          <input required readOnly type="number" placeholder="Tiền cọc (1 tháng thuê)" value={form.depositPaid} className="rounded border bg-[#f7f6f2] p-2 text-sm" />
-          <input required readOnly type="number" placeholder="Tiền thuê/tháng" value={form.monthlyRent} className="rounded border bg-[#f7f6f2] p-2 text-sm" />
-          <textarea placeholder="Điều khoản" value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} className="col-span-2 rounded border p-2 text-sm" />
-          {formError && <p className="col-span-2 text-sm text-red-600">{formError}</p>}
-          <button type="submit" className="col-span-2 rounded bg-[#15594f] px-4 py-2 text-sm font-semibold text-white">Tạo hợp đồng</button>
-        </form>
+        {(() => {
+          const selectedRequest = rentalRequests.find(
+            (item) => item.roomId === form.roomId && item.tenantId === form.tenantId,
+          );
+          const selectedRoom = selectedRequest?.room;
+
+          return (
+            <form onSubmit={handleCreate} className="space-y-4">
+              {formError && (
+                <p className="rounded-[8px] border border-[#efc6bb] bg-[#fbeae6] px-3 py-2 text-[13px] text-[#a4422c]">
+                  {formError}
+                </p>
+              )}
+
+              {/* 1. Chọn yêu cầu thuê */}
+              <div className="space-y-1.5">
+                <label className="block text-[13px] font-semibold text-[#203c37]">
+                  Yêu cầu thuê đã được duyệt (Phòng &amp; Khách thuê) <span className="text-[#991b1b]">*</span>
+                </label>
+                <select
+                  required
+                  value={form.roomId && form.tenantId ? `${form.roomId}:${form.tenantId}` : ""}
+                  onChange={(e) => {
+                    const [roomId, tenantId] = e.target.value.split(":");
+                    if (!roomId || !tenantId) {
+                      setForm({ roomId: "", tenantId: "", startDate: "", endDate: "", depositPaid: "", monthlyRent: "", terms: "" });
+                      return;
+                    }
+                    const request = rentalRequests.find((item) => item.roomId === roomId && item.tenantId === tenantId);
+                    const start = request?.moveInDate?.slice(0, 10) ?? "";
+                    const computedEnd = start && request?.leaseTermMonths ? addMonths(start, request.leaseTermMonths) : "";
+                    const roomDeposit =
+                      request?.room?.depositAmount != null && Number(request.room.depositAmount) >= 0
+                        ? String(request.room.depositAmount)
+                        : request?.room?.priceMonthly != null
+                          ? String(request.room.priceMonthly)
+                          : "";
+                    setForm({
+                      roomId,
+                      tenantId,
+                      startDate: start,
+                      endDate: computedEnd,
+                      depositPaid: roomDeposit,
+                      monthlyRent: request?.room?.priceMonthly != null ? String(request.room.priceMonthly) : "",
+                      terms: request?.note?.trim() ?? "",
+                    });
+                  }}
+                  className="w-full rounded-[8px] border border-[#e2e7e1] bg-white p-2.5 text-[13px] text-[#203c37] outline-none focus:border-[#15594f]"
+                >
+                  <option value="">-- Chọn yêu cầu thuê đã được duyệt --</option>
+                  {rentalRequests.map((request) => (
+                    <option key={request.id} value={`${request.roomId}:${request.tenantId}`}>
+                      Phòng {request.room?.roomNumber ?? request.roomId} · {request.tenant?.fullName ?? "Khách thuê"}
+                      {request.leaseTermMonths ? ` (${request.leaseTermMonths} tháng)` : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-[#74817b]">
+                  Hệ thống tự động điền ngày dọn vào, thời hạn đề xuất, giá thuê và tiền cọc thực tế của phòng để hai bên thỏa thuận.
+                </p>
+              </div>
+
+              {/* Thông tin fetch từ phòng & đề xuất của khách */}
+              {selectedRequest && (
+                <div className="rounded-[10px] border border-[#d2e4d7] bg-[#eaf2ed]/50 p-3.5 text-[12px] text-[#203c37] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-[#15594f]">
+                    <span>Thông tin phòng &amp; đề xuất từ khách thuê</span>
+                    <span>
+                      Thời hạn khách đề xuất:{" "}
+                      <strong>{selectedRequest.leaseTermMonths ? `${selectedRequest.leaseTermMonths} tháng` : "Chưa nêu"}</strong>
+                      {" · "}Số người dự kiến: <strong>{selectedRequest.occupantsCount ?? 1}/{selectedRoom?.maxOccupants ?? 2} người</strong>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-[#d2e4d7]/70 text-[11px]">
+                    <div>
+                      <span className="text-[#74817b] block">Giá điện</span>
+                      <strong>
+                        {selectedRoom?.electricityUnitPrice != null
+                          ? `${formatCurrency(Number(selectedRoom.electricityUnitPrice))}/kWh`
+                          : "3.500 đ/kWh (mặc định)"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#74817b] block">Giá nước</span>
+                      <strong>
+                        {selectedRoom?.waterUnitPrice != null
+                          ? `${formatCurrency(Number(selectedRoom.waterUnitPrice))}/${selectedRoom.waterBillingType === "BY_PERSON" ? "người" : "m³"}`
+                          : "15.000 đ/m³ (mặc định)"}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#74817b] block">Internet / Dịch vụ</span>
+                      <strong>
+                        {`${formatCurrency(Number(selectedRoom?.internetFee ?? 0))} / ${formatCurrency(Number(selectedRoom?.serviceFee ?? 0))}`}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-[#74817b] block">Phí giữ xe</span>
+                      <strong>
+                        {selectedRoom?.parkingFee != null && Number(selectedRoom.parkingFee) > 0
+                          ? `${formatCurrency(Number(selectedRoom.parkingFee))}/tháng`
+                          : "Miễn phí / 0 đ"}
+                      </strong>
+                    </div>
+                  </div>
+                  {selectedRequest.note && (
+                    <p className="text-[11px] text-[#5d6b65] italic pt-1 border-t border-[#d2e4d7]/70">
+                      Ghi chú từ khách thuê: &ldquo;{selectedRequest.note}&rdquo;
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* 2. Ngày bắt đầu & Ngày kết thúc (cho phép deal thời hạn) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-[13px] font-semibold text-[#203c37]">
+                    Ngày bắt đầu hợp đồng <span className="text-[#991b1b]">*</span>
+                  </label>
+                  <input
+                    required
+                    type="date"
+                    value={form.startDate}
+                    min={dateBounds.minStart}
+                    max={dateBounds.maxStart}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    className="w-full rounded-[8px] border border-[#e2e7e1] bg-white p-2.5 text-[13px] text-[#203c37] outline-none focus:border-[#15594f]"
+                  />
+                  <p className="text-[11px] text-[#74817b]">
+                    Ngày khách thuê bắt đầu nhận phòng và tính tiền thuê.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[13px] font-semibold text-[#203c37]">
+                    Ngày kết thúc hợp đồng (Thỏa thuận thời hạn)
+                  </label>
+                  <input
+                    type="date"
+                    value={form.endDate}
+                    min={form.startDate || dateBounds.defaultEndMin}
+                    max={form.startDate ? addYears(form.startDate, 5) : dateBounds.defaultEndMax}
+                    onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                    className="w-full rounded-[8px] border border-[#e2e7e1] bg-white p-2.5 text-[13px] text-[#203c37] outline-none focus:border-[#15594f]"
+                  />
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: "3 tháng", months: 3 },
+                      { label: "6 tháng", months: 6 },
+                      { label: "12 tháng", months: 12 },
+                      { label: "Vô thời hạn", months: 0 },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        disabled={!form.startDate && opt.months > 0}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            endDate: opt.months > 0 && prev.startDate ? addMonths(prev.startDate, opt.months) : "",
+                          }))
+                        }
+                        className="rounded border border-[#e2e7e1] bg-[#f7f6f2] px-2 py-0.5 text-[11px] font-medium text-[#15594f] hover:border-[#15594f] disabled:opacity-40 cursor-pointer"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Tiền thuê & Tiền cọc (cho phép deal thỏa thuận) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-[13px] font-semibold text-[#203c37]">
+                    Tiền thuê phòng hàng tháng (VNĐ) <span className="text-[#991b1b]">*</span>
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min={100000}
+                    step={50000}
+                    placeholder="VD: 4000000"
+                    value={form.monthlyRent}
+                    onChange={(e) => setForm({ ...form, monthlyRent: e.target.value })}
+                    className="w-full rounded-[8px] border border-[#e2e7e1] bg-white p-2.5 text-[13px] text-[#203c37] outline-none focus:border-[#15594f]"
+                  />
+                  <p className="text-[11px] text-[#74817b]">
+                    {form.monthlyRent && Number(form.monthlyRent) > 0
+                      ? `Hiển thị: ${formatCurrency(Number(form.monthlyRent))}/tháng (có thể thỏa thuận lại với khách)`
+                      : "Nhập giá thuê thỏa thuận giữa chủ trọ và người thuê."}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[13px] font-semibold text-[#203c37]">
+                    Tiền đặt cọc giữ phòng (VNĐ) <span className="text-[#991b1b]">*</span>
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min={0}
+                    step={50000}
+                    placeholder="VD: 4000000"
+                    value={form.depositPaid}
+                    onChange={(e) => setForm({ ...form, depositPaid: e.target.value })}
+                    className="w-full rounded-[8px] border border-[#e2e7e1] bg-white p-2.5 text-[13px] text-[#203c37] outline-none focus:border-[#15594f]"
+                  />
+                  <p className="text-[11px] text-[#74817b]">
+                    {form.depositPaid !== "" && Number(form.depositPaid) >= 0
+                      ? `Hiển thị: ${formatCurrency(Number(form.depositPaid))} (mặc định theo tiền cọc phòng, có thể thỏa thuận)`
+                      : "Nhập số tiền cọc hai bên đã thống nhất (0 nếu miễn cọc)."}
+                  </p>
+                </div>
+              </div>
+
+              {/* 4. Điều khoản thỏa thuận */}
+              <div className="space-y-1.5">
+                <label className="block text-[13px] font-semibold text-[#203c37]">
+                  Điều khoản bổ sung &amp; Thỏa thuận riêng
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Ghi rõ các thỏa thuận riêng về thời hạn, chi phí điện nước, nội quy hoặc tài sản bàn giao..."
+                  value={form.terms}
+                  onChange={(e) => setForm({ ...form, terms: e.target.value })}
+                  className="w-full rounded-[8px] border border-[#e2e7e1] bg-white p-2.5 text-[13px] text-[#203c37] outline-none focus:border-[#15594f]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-[8px] bg-[#15594f] hover:bg-[#103f39] py-2.5 text-[14px] font-semibold text-white transition-colors cursor-pointer"
+              >
+                Tạo hợp đồng
+              </button>
+            </form>
+          );
+        })()}
       </Modal>
     </div>
   );

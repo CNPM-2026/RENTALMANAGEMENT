@@ -148,7 +148,10 @@ function ApplyRentalContent() {
 
   // Financial summary
   const monthlyRent = roomPrice;
-  const depositAmount = monthlyRent;
+  const depositAmount =
+    post?.room?.depositAmount !== undefined && post?.room?.depositAmount !== null
+      ? Number(post.room.depositAmount)
+      : monthlyRent;
   const totalFirstMonth = monthlyRent + depositAmount;
 
   async function handleSubmitApplication(e: React.FormEvent) {
@@ -387,10 +390,11 @@ function ApplyRentalContent() {
 
                 <div className="space-y-1.5 text-left">
                   <label className="block text-[13px] font-medium text-[#203c37]">
-                    Thời hạn hợp đồng mong muốn
+                    Thời hạn hợp đồng mong muốn (có thể thỏa thuận với chủ trọ)
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     {[
+                      { months: 3, label: "3 tháng" },
                       { months: 6, label: "6 tháng" },
                       { months: 12, label: "12 tháng" },
                       { months: 24, label: "24 tháng" },
@@ -408,6 +412,23 @@ function ApplyRentalContent() {
                         {term.label}
                       </button>
                     ))}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-[12px] text-[#74817b]">Hoặc nhập số tháng khác:</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={leaseTermMonths}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val) && val >= 1 && val <= 60) {
+                          setLeaseTermMonths(Math.floor(val));
+                        }
+                      }}
+                      className="w-20 h-8 px-2 rounded-[6px] border border-[#e2e7e1] bg-[#f7f6f2] text-[13px] text-[#203c37] text-center outline-none focus:border-[#15594f]"
+                    />
+                    <span className="text-[12px] text-[#74817b]">tháng</span>
                   </div>
                 </div>
               </div>

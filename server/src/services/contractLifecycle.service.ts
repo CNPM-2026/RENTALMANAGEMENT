@@ -4,6 +4,7 @@ import { notificationService } from './notification.service';
 import { storageService } from './storage.service';
 import { roomDemandService } from './roomDemand.service';
 import { auditService } from './audit.service';
+import { adminService } from './admin.service';
 import { mintContractTerminationAttachmentUrl } from './contractTerminationAttachment.service';
 import type {
   ContractTerminationReason,
@@ -33,12 +34,12 @@ const TERMINATION_INCLUDE = {
         include: {
           property: {
             include: {
-              landlord: { select: { id: true, fullName: true, phone: true, email: true } },
+              landlord: { select: { id: true, fullName: true, phone: true, email: true, isActive: true } },
             },
           },
         },
       },
-      tenant: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true } },
+      tenant: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true, isActive: true } },
     },
   },
   requestedBy: { select: { id: true, fullName: true, role: true, avatarUrl: true } },
@@ -53,12 +54,12 @@ const RENEWAL_INCLUDE = {
         include: {
           property: {
             include: {
-              landlord: { select: { id: true, fullName: true, phone: true, email: true } },
+              landlord: { select: { id: true, fullName: true, phone: true, email: true, isActive: true } },
             },
           },
         },
       },
-      tenant: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true } },
+      tenant: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true, isActive: true } },
     },
   },
   requestedBy: { select: { id: true, fullName: true, role: true, avatarUrl: true } },
@@ -501,7 +502,12 @@ export const contractLifecycleService = {
   forceTerminateRequest: async (
     admin: { id: string; role: string },
     requestId: string,
-    input: { reviewNote: string; refundAmount?: number | null },
+    input: {
+      reviewNote: string;
+      refundAmount?: number | null;
+      banTarget?: 'TENANT' | 'LANDLORD' | 'NONE';
+      banReason?: string;
+    },
   ) => {
     if (admin.role !== 'ADMIN') {
       throw new AppError('Chỉ Quản trị viên mới có quyền cưỡng chế hủy hợp đồng', 403);
@@ -597,10 +603,31 @@ export const contractLifecycleService = {
       action: 'CONTRACT_FORCE_TERMINATED',
       entityType: 'ContractTerminationRequest',
       entityId: requestId,
-      metadata: { contractId: request.contract.id, refundAmount, reason: cleanNote },
+      metadata: {
+        contractId: request.contract.id,
+        refundAmount,
+        reason: cleanNote,
+        banTarget: input.banTarget ?? 'NONE',
+      },
     }).catch(() => undefined);
 
-    return { ...result, attachments: mintAttachments(result.attachments, admin) };
+    if (input.banTarget === 'TENANT' || input.banTarget === 'LANDLORD') {
+      const targetUserId =
+        input.banTarget === 'TENANT'
+          ? request.contract.tenantId
+          : request.contract.room.property.landlordId;
+      const finalBanReason =
+        input.banReason?.trim() ||
+        `Cưỡng chế chấm dứt hợp đồng phòng ${request.contract.room.roomNumber}: ${cleanNote}`;
+      await adminService.updateUserStatus(admin.id, targetUserId, false, finalBanReason);
+    }
+
+    const refreshed = await prisma.contractTerminationRequest.findUniqueOrThrow({
+      where: { id: requestId },
+      include: TERMINATION_INCLUDE,
+    });
+
+    return { ...refreshed, attachments: mintAttachments(refreshed.attachments, admin) };
   },
 
   /** Chủ trọ xác nhận đã chuyển tiền cọc cho người thuê. */
