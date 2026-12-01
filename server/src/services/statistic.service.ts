@@ -3,24 +3,42 @@ import prisma from '../config/db';
 export const statisticService = {
   // 1. Dashboard cho ADMIN (Toàn hệ thống)
   getAdminStats: async () => {
-    const totalUsers = await prisma.user.count();
-    const totalPosts = await prisma.post.count();
-    const totalAppointments = await prisma.appointment.count({ where: { status: 'COMPLETED' } });
-    const pendingPosts = await prisma.post.count({ where: { status: 'PENDING' } });
-    const pendingReports = await prisma.report.count({ where: { status: 'PENDING' } });
-    const [totalRooms, occupiedRooms, verifiedLandlords, totalProperties, publicPosts, totalPostViews] = await Promise.all([
+    const [
+      totalUsers,
+      totalPosts,
+      totalAppointments,
+      pendingPosts,
+      pendingReports,
+      totalRooms,
+      occupiedRooms,
+      verifiedLandlords,
+      totalProperties,
+      publicPosts,
+      totalPostViews,
+      usersByRole,
+    ] = await prisma.$transaction([
+      prisma.user.count(),
+      prisma.post.count(),
+      prisma.appointment.count({ where: { status: 'COMPLETED' } }),
+      prisma.post.count({ where: { status: 'PENDING' } }),
+      prisma.report.count({ where: { status: 'PENDING' } }),
       prisma.room.count(),
       prisma.room.count({ where: { status: 'RENTED' } }),
       prisma.kycSubmission.count({ where: { status: 'APPROVED' } }),
       prisma.property.count(),
       prisma.post.count({ where: { status: 'APPROVED' } }),
       prisma.post.aggregate({ _sum: { viewCount: true } }),
+      prisma.user.groupBy({
+        by: ['role'],
+        orderBy: { role: 'asc' },
+        _count: { _all: true },
+      }),
     ]);
-
-    // Đếm user theo Role
-    const usersByRole = await prisma.user.groupBy({
-      by: ['role'],
-      _count: { _all: true }
+    const roleCounts = usersByRole.map((row) => {
+      if (typeof row._count !== 'object' || row._count === null || row._count._all === undefined) {
+        throw new Error('Prisma did not return user counts grouped by role');
+      }
+      return { role: row.role, count: row._count._all };
     });
 
     return {
@@ -38,7 +56,7 @@ export const statisticService = {
         publicPosts,
         totalPostViews: totalPostViews._sum.viewCount ?? 0,
       },
-      usersByRole: usersByRole.map(r => ({ role: r.role, count: r._count._all }))
+      usersByRole: roleCounts
     };
   },
 

@@ -569,6 +569,8 @@ export const apiClient = {
       apiClient.post<Contract>('/contracts', payload),
     getMyContracts: (scope?: 'tenant') =>
       apiClient.get<Contract[]>('/contracts/my', scope ? { scope } : undefined),
+    sign: (id: string) =>
+      apiClient.patch<Contract>(`/contracts/${id}/sign`, {}),
     updateStatus: (id: string, payload: UpdateContractStatusPayload) =>
       apiClient.patch<Contract>(`/contracts/${id}/status`, payload),
 

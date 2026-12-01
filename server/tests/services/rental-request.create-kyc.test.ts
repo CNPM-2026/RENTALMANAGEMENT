@@ -63,7 +63,8 @@ describe('rentalRequestService.create — cổng KYC', () => {
     },
   );
 
-  it('cho phép đi tiếp khi KYC đã APPROVED', async () => {
+  it('tạo yêu cầu khi KYC đã APPROVED kể cả khi gửi thông báo thất bại', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mocks.loadKycState.mockResolvedValue('APPROVED');
     mocks.roomFindFirst.mockResolvedValue({
       id: PAYLOAD.roomId,
@@ -79,20 +80,24 @@ describe('rentalRequestService.create — cổng KYC', () => {
       roomId: PAYLOAD.roomId,
       room: { roomNumber: 'P.101' },
     });
+    mocks.notify.mockRejectedValue(new Error('notification unavailable'));
 
-    await expect(rentalRequestService.create('tenant-1', PAYLOAD)).resolves.toMatchObject({
-      id: 'request-1',
-    });
-    expect(mocks.roomFindFirst).toHaveBeenCalled();
-    expect(mocks.requestCreate).toHaveBeenCalled();
-    // Client deep-link dựa vào type riêng; SYSTEM sẽ không biết reference_id là
-    // yêu cầu thuê và rơi về trang nội dung thông báo.
-    expect(mocks.notify).toHaveBeenCalledWith(
-      'landlord-1',
-      'Yêu cầu thuê phòng mới',
-      expect.stringContaining('P.101'),
-      'RENTAL_REQUEST',
-      'request-1',
-    );
+    try {
+      await expect(rentalRequestService.create('tenant-1', PAYLOAD)).resolves.toMatchObject({
+        id: 'request-1',
+      });
+      expect(mocks.roomFindFirst).toHaveBeenCalled();
+      expect(mocks.requestCreate).toHaveBeenCalled();
+      expect(mocks.notify).toHaveBeenCalledWith(
+        'landlord-1',
+        'Yêu cầu thuê phòng mới',
+        expect.stringContaining('P.101'),
+        'RENTAL_REQUEST',
+        'request-1',
+      );
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 });
