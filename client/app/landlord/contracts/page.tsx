@@ -322,17 +322,17 @@ export default function LandlordContractsPage() {
                     <div>
                       <span className="text-[#74817b] block">Giá điện</span>
                       <strong>
-                        {selectedRoom?.electricityUnitPrice != null
-                          ? `${formatCurrency(Number(selectedRoom.electricityUnitPrice))}/kWh`
+                        {selectedRoom?.electricityRate != null
+                          ? `${formatCurrency(Number(selectedRoom.electricityRate))}/kWh`
                           : "3.500 đ/kWh (mặc định)"}
                       </strong>
                     </div>
                     <div>
                       <span className="text-[#74817b] block">Giá nước</span>
                       <strong>
-                        {selectedRoom?.waterUnitPrice != null
-                          ? `${formatCurrency(Number(selectedRoom.waterUnitPrice))}/${selectedRoom.waterBillingType === "BY_PERSON" ? "người" : "m³"}`
-                          : "15.000 đ/m³ (mặc định)"}
+                        {selectedRoom?.waterRate != null
+                          ? `${formatCurrency(Number(selectedRoom.waterRate))}/${selectedRoom.waterBillingType === "BY_METER" ? "m³" : "người/tháng"}`
+                          : `15.000 đ/${selectedRoom?.waterBillingType === "BY_METER" ? "m³" : "người/tháng"} (mặc định)`}
                       </strong>
                     </div>
                     <div>
