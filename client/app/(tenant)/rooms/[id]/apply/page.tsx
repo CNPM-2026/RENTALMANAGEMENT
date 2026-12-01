@@ -104,40 +104,40 @@ function ApplyRentalContent() {
       .catch(() => setKycApproved(false));
 
     // Load post info
-    void apiClient.posts
+    const postPromise = apiClient.posts
       .getById(roomId)
       .then((loadedPost) => {
         setPost(loadedPost);
         setRoomPrice(Number(loadedPost.room?.priceMonthly ?? loadedPost.price ?? 0));
         setRoomIdForRequest(loadedPost.room?.id ?? "");
+        return loadedPost;
       })
       .catch(() => {
         setPost(null);
         setRoomPrice(0);
         setRoomIdForRequest("");
+        return null;
       });
 
     // Check if tenant has CONFIRMED or COMPLETED appointment for this room/post
-    void apiClient.appointments
-      .getMyAppointments("tenant")
-      .then((appointments) => {
-        // Look for appointment for this post or the room associated with the post
+    void Promise.all([postPromise, apiClient.appointments.getMyAppointments("tenant")])
+      .then(([loadedPost, appointments]) => {
         const qualifyingAppt = appointments.find((appt) => {
           const matchesPost = appt.postId === roomId;
-          const isQualified =
-            appt.status === "CONFIRMED" || appt.status === "COMPLETED";
-          return matchesPost && isQualified;
-        });
-        if (qualifyingAppt) {
-          setHasCompletedVisit(true);
-          setRelevantAppointment(qualifyingAppt);
-        } else {
-          setHasCompletedVisit(false);
-        }
+          const matchesRoom =
+            appt.roomId === roomId ||
+            appt.roomId === loadedPost?.roomId ||
+            appt.roomId === loadedPost?.room?.id;
+          const isQualified = appt.status === "CONFIRMED" || appt.status === "COMPLETED";
+          return (matchesPost || matchesRoom) && isQualified;
+        }) ?? null;
+        setHasCompletedVisit(Boolean(qualifyingAppt));
+        setRelevantAppointment(qualifyingAppt);
       })
       .catch(() => {
         // If we can't check, default to blocking (safer)
         setHasCompletedVisit(false);
+        setRelevantAppointment(null);
       })
       .finally(() => {
         setCheckingAppointment(false);

@@ -20,6 +20,7 @@ router.use(authenticate); // Tất cả đều phải đăng nhập
 
 // Chủ trọ, hoặc nhân viên được cấp quyền APPOINTMENTS, được tạo hợp đồng.
 router.post('/', authorizeStaffOr('APPOINTMENTS', 'LANDLORD'), validate(contractSchema), contractController.create);
+router.patch('/:id/sign', authorize('TENANT'), contractController.sign);
 
 // Admin xem toàn bộ; các role còn lại chỉ xem hợp đồng thuộc phạm vi của mình.
 // STAFF có membership được scope theo chủ trọ (quyền APPOINTMENTS); STAFF không

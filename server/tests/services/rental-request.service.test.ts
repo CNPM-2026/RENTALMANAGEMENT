@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   postUpdateMany: vi.fn(),
   appointmentFindMany: vi.fn(),
   appointmentUpdateMany: vi.fn(),
+  contractFindFirst: vi.fn(),
   transaction: vi.fn(),
   notify: vi.fn(),
   kycFindUnique: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('../../src/config/db', () => ({
       create: vi.fn(),
       update: mocks.requestUpdate,
     },
+    contract: { findFirst: mocks.contractFindFirst },
     kycSubmission: {
       findUnique: mocks.kycFindUnique,
     },
@@ -176,5 +178,27 @@ describe('rentalRequestService.updateStatus — tenant tự huỷ', () => {
     await expect(
       rentalRequestService.updateStatus('tenant-9', 'TENANT', 'request-1', 'CANCELLED'),
     ).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
+
+describe('rentalRequestService.updateStatus — tenant xác nhận bàn giao', () => {
+  it('không cho xác nhận bàn giao trước khi người thuê ký hợp đồng', async () => {
+    mocks.requestFindUnique.mockResolvedValue(pendingRequest({
+      tenantId: 'tenant-1',
+      status: 'CONTRACT_READY',
+    }));
+    mocks.contractFindFirst.mockResolvedValue({
+      id: 'contract-1',
+      tenantSignedAt: null,
+    });
+
+    await expect(
+      rentalRequestService.updateStatus('tenant-1', 'TENANT', 'request-1', 'SIGNED'),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'TENANT_SIGNATURE_REQUIRED',
+    });
+
+    expect(mocks.requestUpdate).not.toHaveBeenCalled();
   });
 });

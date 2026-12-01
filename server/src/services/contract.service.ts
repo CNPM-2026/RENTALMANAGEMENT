@@ -30,13 +30,13 @@ export const contractService = {
     const kycState = await loadKycState(tenantId);
     assertKycApproved(kycState, 'tạo hợp đồng thuê phòng', TENANT_KYC_REQUIRED);
 
-    // Không cho phép tạo 2 hợp đồng ACTIVE cho cùng 1 phòng
-    const existingActiveContract = await prisma.contract.findFirst({
-      where: { roomId, status: 'ACTIVE' },
+    // Không cho phép tạo hợp đồng chờ ký / đang hiệu lực trùng cho cùng phòng.
+    const existingContract = await prisma.contract.findFirst({
+      where: { roomId, status: { in: ['PENDING', 'ACTIVE'] } },
       select: { id: true },
     });
-    if (existingActiveContract) {
-      throw new AppError('Phòng này hiện đã có hợp đồng đang có hiệu lực', 400, 'ROOM_ALREADY_RENTED');
+    if (existingContract) {
+      throw new AppError('Phòng này hiện đã có hợp đồng chờ ký hoặc đang có hiệu lực', 400, 'ROOM_ALREADY_RENTED');
     }
 
     const approvedRequest = await prisma.rentalRequest.findFirst({
@@ -63,11 +63,11 @@ export const contractService = {
 
     // Sử dụng Transaction để tạo hợp đồng VÀ đổi trạng thái phòng cùng lúc
     const result = await prisma.$transaction(async (tx) => {
-      const activeInTx = await tx.contract.findFirst({
-        where: { roomId, status: 'ACTIVE' },
+      const existingInTx = await tx.contract.findFirst({
+        where: { roomId, status: { in: ['PENDING', 'ACTIVE'] } },
         select: { id: true },
       });
-      if (activeInTx) {
+      if (existingInTx) {
         throw new AppError('Phòng này vừa được tạo hợp đồng bởi người khác', 409, 'ROOM_ALREADY_RENTED');
       }
 
@@ -92,17 +92,35 @@ export const contractService = {
           depositPaid: resolvedDepositPaid,
           monthlyRent: resolvedMonthlyRent,
           terms,
-          status: 'ACTIVE',
+          status: 'PENDING',
+          landlordSignedAt: new Date(),
         },
         include: {
-          room: { select: { roomNumber: true } },
-          tenant: { select: { fullName: true, phone: true } }
+          room: {
+            include: {
+              property: {
+                include: {
+                  landlord: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true } },
+                },
+              },
+            },
+          },
+          tenant: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true } },
         }
       });
 
-      // Hợp đồng ACTIVE ⇒ phòng đã thuộc về tenant này. Huỷ mọi yêu cầu thuê /
-      // lịch xem còn mở của phòng ngay trong cùng transaction.
+      // Phòng đã được giữ cho hợp đồng chờ ký. Huỷ các yêu cầu thuê / lịch xem
+      // khác của phòng ngay trong cùng transaction.
       const cancelled = await roomDemandService.cancelOpenDemand(tx, { roomId });
+      if (approvedRequest) {
+        const requestClaim = await tx.rentalRequest.updateMany({
+          where: { id: approvedRequest.id, status: 'APPROVED' },
+          data: { status: 'CONTRACT_READY' },
+        });
+        if (requestClaim.count !== 1) {
+          throw new AppError('Yêu cầu thuê vừa được cập nhật bởi thao tác khác', 409);
+        }
+      }
 
       return { contract, cancelled };
     });
@@ -113,7 +131,9 @@ export const contractService = {
       'Chủ trọ đã tạo hợp đồng thuê mới cho bạn.',
       'CONTRACT',
       result.contract.id
-    );
+    ).catch((error: unknown) => {
+      console.error(`[contract] Could not notify tenant for contract ${result.contract.id}:`, error);
+    });
     await auditService.record({
       userId: landlordId,
       action: 'CONTRACT_CREATED',
@@ -122,6 +142,62 @@ export const contractService = {
       metadata: { roomId, tenantId },
     }).catch(() => undefined);
     return result.contract;
+  },
+
+  signContract: async (tenantId: string, contractId: string) => {
+    const contract = await prisma.contract.findUnique({
+      where: { id: contractId },
+      select: { id: true, tenantId: true, status: true, tenantSignedAt: true },
+    });
+    if (!contract) throw new AppError('Không tìm thấy hợp đồng', 404);
+    if (contract.tenantId !== tenantId) {
+      throw new AppError('Bạn không có quyền ký hợp đồng này', 403);
+    }
+    if (contract.tenantSignedAt) {
+      throw new AppError('Bạn đã ký hợp đồng này rồi', 409);
+    }
+    if (contract.status !== 'PENDING' && contract.status !== 'ACTIVE') {
+      throw new AppError('Hợp đồng không ở trạng thái chờ ký', 400);
+    }
+
+    const signedAt = new Date();
+    const signedContract = await prisma.$transaction(async (tx) => {
+      const updated = await tx.contract.updateMany({
+        where: {
+          id: contractId,
+          tenantId,
+          status: contract.status,
+          tenantSignedAt: null,
+        },
+        data: { tenantSignedAt: signedAt, status: 'ACTIVE' },
+      });
+      if (updated.count !== 1) {
+        throw new AppError('Hợp đồng vừa được ký hoặc cập nhật bởi thao tác khác', 409);
+      }
+
+      return tx.contract.findUniqueOrThrow({
+        where: { id: contractId },
+        include: {
+          room: {
+            include: {
+              property: {
+                include: {
+                  landlord: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true } },
+                },
+              },
+            },
+          },
+          tenant: { select: { id: true, fullName: true, phone: true, email: true, avatarUrl: true } },
+        },
+      });
+    });
+    await auditService.record({
+      userId: tenantId,
+      action: 'CONTRACT_SIGNED_BY_TENANT',
+      entityType: 'Contract',
+      entityId: contractId,
+    }).catch(() => undefined);
+    return signedContract;
   },
 
   // 2. Lấy danh sách hợp đồng (Dành cho cả Chủ trọ và Người thuê)
@@ -342,6 +418,9 @@ export const contractService = {
     };
     if (!allowedTransitions[contract.status].includes(status)) {
       throw new AppError(`Không thể chuyển hợp đồng từ ${contract.status} sang ${status}`, 400);
+    }
+    if (status === 'ACTIVE' && !contract.tenantSignedAt) {
+      throw new AppError('Người thuê cần ký hợp đồng trước khi kích hoạt', 400, 'TENANT_SIGNATURE_REQUIRED');
     }
     if (status === 'EXPIRED' && contract.endDate && new Date(contract.endDate) > new Date()) {
       throw new AppError('Hợp đồng chưa đến ngày kết thúc, không thể đánh dấu hết hạn', 400);

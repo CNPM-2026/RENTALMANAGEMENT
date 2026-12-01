@@ -399,6 +399,8 @@ export interface Contract {
   terms?: string | null;
   status: ContractStatus;
   createdAt: string;
+  landlordSignedAt?: string | null;
+  tenantSignedAt?: string | null;
   /** Server suy ra từ `endDate`; hợp đồng quá hạn vẫn có thể đang ACTIVE. */
   isExpired?: boolean;
   suspendedReason?: string | null;

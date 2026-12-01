@@ -40,6 +40,19 @@ export const contractController = {
     }
   },
 
+  sign: async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const result = await contractService.signContract(req.user!.id, String(req.params.id));
+      return res.status(200).json({
+        success: true,
+        message: 'Bạn đã ký hợp đồng thành công',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   getMyContracts: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       // Portal khách thuê có thể gửi `?scope=tenant` để luôn nhận hợp đồng của

@@ -119,6 +119,8 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
   const latestTermination = terminations[0] ?? null;
   const pendingRenewal = renewals.find((item) => item.status === "PENDING") ?? null;
   const latestRenewal = renewals[0] ?? null;
+  const isForceTerminated =
+    latestTermination?.reviewNote?.startsWith("[Admin cưỡng chế hủy]:") ?? false;
   const isCounterpartRenewal = Boolean(
     pendingRenewal && pendingRenewal.requestedById !== currentUserId,
   );
@@ -384,6 +386,21 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
                       <CheckCircle2 className="size-4 shrink-0" />
                       Cả hai bên đã ký đồng thuận — Hợp đồng đã chấm dứt hoàn toàn.
                     </p>
+                  ) : isForceTerminated ? (
+                    <div className="pt-1 space-y-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled
+                        className="cursor-not-allowed border-gray-300 bg-gray-100 text-gray-500 opacity-60"
+                      >
+                        Admin đã cưỡng chế hủy — không cần ký
+                      </Button>
+                      <p className="text-[11px] text-[#74817b] italic">
+                        Hợp đồng đã bị Admin cưỡng chế chấm dứt; không thể ký xác nhận thêm.
+                      </p>
+                    </div>
                   ) : (
                     (() => {
                       const canCurrentPartySign =

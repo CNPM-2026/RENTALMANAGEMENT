@@ -1,43 +1,1029 @@
-// datasource và generator cấu hình kết nối PostgreSQL
+generator client {
+  provider = "prisma-client-js"
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DB_URL")
 }
 
-generator client {
-  provider = "prisma-client-js"
+model User {
+  id                            String                       @id @default(uuid())
+  email                         String                       @unique
+  passwordHash                  String                       @map("password_hash")
+  fullName                      String                       @map("full_name")
+  phone                         String?
+  avatarUrl                     String?                      @map("avatar_url")
+  role                          Role                         @default(TENANT)
+  isActive                      Boolean                      @default(true) @map("is_active")
+  createdAt                     DateTime                     @default(now()) @map("created_at")
+  updatedAt                     DateTime                     @updatedAt @map("updated_at")
+  isEmailVerified               Boolean                      @default(false) @map("is_email_verified")
+  authVersion                   Int                          @default(0) @map("auth_version")
+  passwordProvenAt              DateTime?                    @map("password_proven_at")
+  passwordProvenVia             String?                      @map("password_proven_via")
+  passwordSetVia                String?                      @map("password_set_via")
+  banReason                     String?                      @map("ban_reason")
+  bannedAt                      DateTime?                    @map("banned_at")
+  agentAppointments             Appointment[]                @relation("AgentAppointments")
+  landlordAppointments          Appointment[]                @relation("LandlordAppointments")
+  tenantAppointments            Appointment[]                @relation("TenantAppointments")
+  auditLogs                     AuditLog[]
+  blacklistedEntries            Blacklist[]
+  commissions                   Commission[]
+  requestedContractRenewals     ContractRenewalRequest[]     @relation("RenewalRequester")
+  respondedContractRenewals     ContractRenewalRequest[]     @relation("RenewalResponder")
+  requestedContractTerminations ContractTerminationRequest[] @relation("TerminationRequester")
+  reviewedContractTerminations  ContractTerminationRequest[] @relation("TerminationReviewer")
+  contractsAsAgent              Contract[]                   @relation("AgentContracts")
+  contractsAsTenant             Contract[]                   @relation("TenantContracts")
+  conversationMembers           ConversationMember[]
+  emailVerificationCodes        EmailVerificationCode[]
+  favorites                     Favorite[]
+  invoices                      Invoice[]
+  reviewedKycSubmissions        KycSubmission[]              @relation("KycReviewer")
+  kycSubmission                 KycSubmission?
+  landlordMaintenanceRequests   MaintenanceRequest[]         @relation("LandlordMaintenanceRequests")
+  maintenanceRequests           MaintenanceRequest[]         @relation("TenantMaintenanceRequests")
+  maintenanceTaskApplications   MaintenanceTaskApplication[] @relation("StaffTaskApplications")
+  offersProposed                MaintenanceTaskOffer[]       @relation("OfferProposer")
+  offersResponded               MaintenanceTaskOffer[]       @relation("OfferResponder")
+  assignedMaintenanceTasks      MaintenanceTask[]            @relation("AssignedMaintenanceTasks")
+  maintenanceTasks              MaintenanceTask[]            @relation("LandlordMaintenanceTasks")
+  sentMessages                  Message[]                    @relation("SentMessages")
+  notifications                 Notification[]
+  passwordResetTokens           PasswordResetToken[]
+  posts                         Post[]
+  properties                    Property[]
+  refreshTokens                 RefreshToken[]
+  landlordRentalRequests        RentalRequest[]              @relation("LandlordRentalRequests")
+  rentalRequests                RentalRequest[]
+  reports                       Report[]
+  disputesResolved              Report[]                     @relation("DisputeResolver")
+  reviews                       Review[]
+  occupancyDeclarationsMade     RoomOccupancyDeclaration[]   @relation("DeclaredOccupancyDeclarations")
+  occupancyDeclarations         RoomOccupancyDeclaration[]   @relation("TenantOccupancyDeclarations")
+  occupancyDeclarationsVerified RoomOccupancyDeclaration[]   @relation("VerifiedOccupancyDeclarations")
+  receivedRoommateInvitations   RoommateInvitation[]         @relation("ReceivedRoommateInvitations")
+  sentRoommateInvitations       RoommateInvitation[]         @relation("SentRoommateInvitations")
+  roommatePreference            RoommatePreference?
+  landlordStaff                 StaffMembership[]            @relation("StaffLandlord")
+  staffMemberships              StaffMembership[]            @relation("StaffUser")
+  staffProfile                  StaffProfile?
+  supportTickets                SupportTicket[]
+  lifestyleAnswers              UserLifestyleAnswer[]
+  profile                       UserProfile?
+
+  @@index([role])
+  @@map("users")
 }
 
-// ==========================================
-// 1. ENUMS (Các kiểu dữ liệu cố định)
-// ==========================================
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("refresh_tokens")
+}
+
+model EmailVerificationCode {
+  id          String     @id @default(uuid())
+  userId      String     @map("user_id")
+  codeHash    String     @map("code_hash")
+  expiresAt   DateTime   @map("expires_at")
+  usedAt      DateTime?  @map("used_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  attempts    Int        @default(0)
+  hmacVersion Int?       @map("hmac_version")
+  maxAttempts Int        @default(5) @map("max_attempts")
+  purpose     OtpPurpose @default(SIGNUP_VERIFY)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt, expiresAt])
+  @@map("email_verification_codes")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model ContentFilterKeyword {
+  id        String   @id @default(uuid())
+  keyword   String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([createdAt])
+  @@map("content_filter_keywords")
+}
+
+model KycSubmission {
+  id               String    @id @default(uuid())
+  userId           String    @unique @map("user_id")
+  idNumber         String    @map("id_number")
+  permanentAddress String    @map("permanent_address")
+  frontIdUrl       String?   @map("front_id_url")
+  backIdUrl        String?   @map("back_id_url")
+  status           KycStatus @default(PENDING)
+  rejectionReason  String?   @map("rejection_reason")
+  reviewedById     String?   @map("reviewed_by_id")
+  reviewedAt       DateTime? @map("reviewed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  idNumberHash     String?   @unique @map("id_number_hash")
+  reviewedBy       User?     @relation("KycReviewer", fields: [reviewedById], references: [id])
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@map("kyc_submissions")
+}
+
+model SupportTicket {
+  id          String              @id @default(uuid())
+  userId      String?             @map("user_id")
+  roomId      String?             @map("room_id")
+  category    String
+  subject     String
+  description String
+  status      SupportTicketStatus @default(OPEN)
+  priority    MaintenancePriority @default(MEDIUM)
+  adminReply  String?             @map("admin_reply")
+  resolvedAt  DateTime?           @map("resolved_at")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+  guestEmail  String?             @map("guest_email")
+  guestName   String?             @map("guest_name")
+  guestPhone  String?             @map("guest_phone")
+  room        Room?               @relation(fields: [roomId], references: [id])
+  user        User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("support_tickets")
+}
+
+model Blacklist {
+  id          String        @id @default(uuid())
+  type        BlacklistType
+  value       String        @unique
+  reason      String?
+  createdById String?       @map("created_by_id")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  createdBy   User?         @relation(fields: [createdById], references: [id])
+
+  @@index([type, value])
+  @@map("blacklists")
+}
+
+model MaintenanceRequest {
+  id              String                    @id @default(uuid())
+  tenantId        String                    @map("tenant_id")
+  landlordId      String                    @map("landlord_id")
+  roomId          String                    @map("room_id")
+  title           String
+  description     String
+  priority        MaintenancePriority       @default(MEDIUM)
+  status          MaintenanceStatus         @default(PENDING)
+  resolvedAt      DateTime?                 @map("resolved_at")
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+  category        ServiceCategory?
+  triageNote      String?                   @map("triage_note")
+  triageStatus    MaintenanceTriageStatus   @default(PENDING) @map("triage_status")
+  triageUpdatedAt DateTime?                 @map("triage_updated_at")
+  images          MaintenanceRequestImage[]
+  landlord        User                      @relation("LandlordMaintenanceRequests", fields: [landlordId], references: [id], onDelete: Cascade)
+  room            Room                      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  tenant          User                      @relation("TenantMaintenanceRequests", fields: [tenantId], references: [id], onDelete: Cascade)
+  tasks           MaintenanceTask[]
+
+  @@index([tenantId, status])
+  @@index([landlordId, status])
+  @@index([landlordId, triageStatus])
+  @@map("maintenance_requests")
+}
+
+model MaintenanceRequestImage {
+  id        String             @id @default(uuid())
+  requestId String             @map("request_id")
+  imageUrl  String             @map("image_url")
+  createdAt DateTime           @default(now()) @map("created_at")
+  request   MaintenanceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@map("maintenance_request_images")
+}
+
+model RentalRequest {
+  id              String              @id @default(uuid())
+  tenantId        String              @map("tenant_id")
+  landlordId      String              @map("landlord_id")
+  roomId          String              @map("room_id")
+  moveInDate      DateTime            @map("move_in_date")
+  leaseTermMonths Int                 @map("lease_term_months")
+  occupantsCount  Int                 @default(1) @map("occupants_count")
+  note            String?
+  status          RentalRequestStatus @default(SUBMITTED)
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  postId          String?
+  landlord        User                @relation("LandlordRentalRequests", fields: [landlordId], references: [id], onDelete: Cascade)
+  post            Post?               @relation(fields: [postId], references: [id])
+  room            Room                @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  tenant          User                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([landlordId, status])
+  @@map("rental_requests")
+}
+
+model RoommateInvitation {
+  id          String           @id @default(uuid())
+  senderId    String           @map("sender_id")
+  recipientId String           @map("recipient_id")
+  postId      String?          @map("post_id")
+  message     String?
+  status      InvitationStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  roomId      String?          @map("room_id")
+  post        Post?            @relation(fields: [postId], references: [id])
+  recipient   User             @relation("ReceivedRoommateInvitations", fields: [recipientId], references: [id], onDelete: Cascade)
+  room        Room?            @relation(fields: [roomId], references: [id])
+  sender      User             @relation("SentRoommateInvitations", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, recipientId])
+  @@index([recipientId, status])
+  @@map("roommate_invitations")
+}
+
+model UserProfile {
+  id               String    @id @default(uuid())
+  userId           String    @unique @map("user_id")
+  gender           String?
+  dob              DateTime?
+  bio              String?
+  occupation       String?   @map("occupation")
+  emergencyContact String?   @map("emergency_contact")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model StaffMembership {
+  id          String            @id @default(uuid())
+  landlordId  String            @map("landlord_id")
+  userId      String            @map("user_id")
+  permissions StaffPermission[]
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  landlord    User              @relation("StaffLandlord", fields: [landlordId], references: [id], onDelete: Cascade)
+  user        User              @relation("StaffUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([landlordId, userId])
+  @@index([landlordId, isActive])
+  @@map("staff_memberships")
+}
+
+model StaffProfile {
+  id             String       @id @default(uuid())
+  userId         String       @unique @map("user_id")
+  description    String?
+  serviceAddress String?      @map("service_address")
+  latitude       Float?
+  longitude      Float?
+  priceMin       Decimal?     @map("price_min") @db.Decimal(12, 2)
+  priceMax       Decimal?     @map("price_max") @db.Decimal(12, 2)
+  isAvailable    Boolean      @default(true) @map("is_available")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills         StaffSkill[]
+
+  @@index([isAvailable])
+  @@map("staff_profiles")
+}
+
+model StaffSkill {
+  staffProfileId String          @map("staff_profile_id")
+  category       ServiceCategory
+  createdAt      DateTime        @default(now()) @map("created_at")
+  staffProfile   StaffProfile    @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+
+  @@id([staffProfileId, category])
+  @@index([category])
+  @@map("staff_skills")
+}
+
+model Property {
+  id                String            @id @default(uuid())
+  landlordId        String            @map("landlord_id")
+  name              String
+  address           String
+  province          String
+  district          String
+  ward              String
+  description       String?
+  rules             String?
+  createdAt         DateTime          @default(now()) @map("created_at")
+  latitude          Float?
+  longitude         Float?
+  maintenanceTasks  MaintenanceTask[]
+  posts             Post[]
+  landlord          User              @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+  propertyAmenities PropertyAmenity[]
+  images            PropertyImage[]
+  rooms             Room[]
+
+  @@map("properties")
+}
+
+model PropertyAmenity {
+  propertyId String   @map("property_id")
+  amenityId  String   @map("amenity_id")
+  amenity    Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, amenityId])
+  @@map("property_amenities")
+}
+
+model PropertyImage {
+  id         String   @id @default(uuid())
+  propertyId String   @map("property_id")
+  imageUrl   String   @map("image_url")
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("property_images")
+}
+
+model Room {
+  id                    String                     @id @default(uuid())
+  propertyId            String                     @map("property_id")
+  roomNumber            String                     @map("room_number")
+  priceMonthly          Decimal                    @map("price_monthly") @db.Decimal(10, 2)
+  priceYearly           Decimal?                   @map("price_yearly") @db.Decimal(10, 2)
+  depositAmount         Decimal                    @default(0) @map("deposit_amount") @db.Decimal(10, 2)
+  area                  Float
+  maxOccupants          Int                        @default(2) @map("max_occupants")
+  status                RoomStatus                 @default(AVAILABLE)
+  createdAt             DateTime                   @default(now()) @map("created_at")
+  electricityRate       Decimal?                   @map("electricity_rate") @db.Decimal(10, 2)
+  internetFee           Decimal?                   @map("internet_fee") @db.Decimal(10, 2)
+  parkingFee            Decimal?                   @map("parking_fee") @db.Decimal(10, 2)
+  serviceFee            Decimal?                   @map("service_fee") @db.Decimal(10, 2)
+  waterRate             Decimal?                   @map("water_rate") @db.Decimal(10, 2)
+  bedType               String?                    @map("bed_type")
+  balconyDirection      String?                    @map("balcony_direction")
+  floor                 Int?                       @map("floor")
+  waterBillingType      String?                    @default("BY_OCCUPANT") @map("water_billing_type")
+  appointments          Appointment[]
+  contracts             Contract[]
+  invoices              Invoice[]
+  maintenanceRequests   MaintenanceRequest[]
+  maintenanceTasks      MaintenanceTask[]
+  meterReadings         MeterReading[]
+  posts                 Post[]
+  rentalRequests        RentalRequest[]
+  roomAmenities         RoomAmenity[]
+  occupancyDeclarations RoomOccupancyDeclaration[]
+  roommateInvitations   RoommateInvitation[]
+  property              Property                   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  supportTickets        SupportTicket[]
+
+  @@index([status])
+  @@map("rooms")
+}
+
+model Amenity {
+  id         String            @id @default(uuid())
+  name       String            @unique
+  iconUrl    String?           @map("icon_url")
+  properties PropertyAmenity[]
+  rooms      RoomAmenity[]
+
+  @@map("amenities")
+}
+
+model RoomAmenity {
+  roomId    String  @map("room_id")
+  amenityId String  @map("amenity_id")
+  amenity   Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+  room      Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, amenityId])
+  @@map("room_amenities")
+}
+
+model Post {
+  id                  String               @id @default(uuid())
+  authorId            String               @map("author_id")
+  propertyId          String?              @map("property_id")
+  roomId              String?              @map("room_id")
+  title               String
+  description         String
+  price               Decimal?             @db.Decimal(10, 2)
+  postType            PostType             @map("post_type")
+  status              PostStatus           @default(PENDING)
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  expiredAt           DateTime?            @map("expired_at")
+  viewCount           Int                  @default(0) @map("view_count")
+  appointments        Appointment[]
+  favorites           Favorite[]
+  images              PostImage[]
+  author              User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  property            Property?            @relation(fields: [propertyId], references: [id])
+  room                Room?                @relation(fields: [roomId], references: [id])
+  rentalRequests      RentalRequest[]
+  roommateInvitations RoommateInvitation[]
+
+  @@index([status, postType])
+  @@index([authorId])
+  @@map("posts")
+}
+
+model PostImage {
+  id        String  @id @default(uuid())
+  postId    String  @map("post_id")
+  imageUrl  String  @map("image_url")
+  isPrimary Boolean @default(false) @map("is_primary")
+  post      Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@map("post_images")
+}
+
+model Favorite {
+  userId    String   @map("user_id")
+  postId    String   @map("post_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("favorites")
+}
+
+model LifestyleQuestion {
+  id           String                @id @default(uuid())
+  questionText String                @map("question_text")
+  category     String
+  weight       Int                   @default(1)
+  options      LifestyleOption[]
+  answers      UserLifestyleAnswer[]
+
+  @@map("lifestyle_questions")
+}
+
+model LifestyleOption {
+  id         String                @id @default(uuid())
+  questionId String                @map("question_id")
+  optionText String                @map("option_text")
+  scoreValue Int                   @default(0) @map("score_value")
+  question   LifestyleQuestion     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers    UserLifestyleAnswer[]
+
+  @@map("lifestyle_options")
+}
+
+model UserLifestyleAnswer {
+  id         String            @id @default(uuid())
+  userId     String            @map("user_id")
+  questionId String            @map("question_id")
+  optionId   String            @map("option_id")
+  option     LifestyleOption   @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  question   LifestyleQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@map("user_lifestyle_answers")
+}
+
+model RoommatePreference {
+  id                   String    @id @default(uuid())
+  userId               String    @unique @map("user_id")
+  budgetMin            Decimal?  @map("budget_min") @db.Decimal(10, 2)
+  budgetMax            Decimal?  @map("budget_max") @db.Decimal(10, 2)
+  preferredGender      String?   @map("preferred_gender")
+  preferredProvince    String?   @map("preferred_province")
+  preferredDistrict    String?   @map("preferred_district")
+  preferredWard        String?   @map("preferred_ward")
+  smokingAllowed       Boolean?  @map("smoking_allowed")
+  petAllowed           Boolean?  @map("pet_allowed")
+  cleanlinessLevel     Int?      @map("cleanliness_level")
+  sleepSchedule        String?   @map("sleep_schedule")
+  occupationPreference String?   @map("occupation_preference")
+  note                 String?
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+  currentAddress       String?   @map("current_address")
+  currentArea          Decimal?  @map("current_area") @db.Decimal(8, 2)
+  currentDistrict      String?   @map("current_district")
+  currentOccupants     Int?      @map("current_occupants")
+  currentProvince      String?   @map("current_province")
+  currentRent          Decimal?  @map("current_rent") @db.Decimal(10, 2)
+  currentWard          String?   @map("current_ward")
+  hasRoom              Boolean?  @map("has_room")
+  moveInDate           DateTime? @map("move_in_date")
+  roommateSlots        Int?      @map("roommate_slots")
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("roommate_preferences")
+}
+
+model Appointment {
+  id              String            @id @default(uuid())
+  tenantId        String            @map("tenant_id")
+  landlordId      String            @map("landlord_id")
+  agentId         String?           @map("agent_id")
+  roomId          String?           @map("room_id")
+  appointmentTime DateTime          @map("appointment_time")
+  note            String?
+  status          AppointmentStatus @default(PENDING)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  postId          String?           @map("post_id")
+  agent           User?             @relation("AgentAppointments", fields: [agentId], references: [id])
+  landlord        User              @relation("LandlordAppointments", fields: [landlordId], references: [id], onDelete: Cascade)
+  post            Post?             @relation(fields: [postId], references: [id])
+  room            Room?             @relation(fields: [roomId], references: [id])
+  tenant          User              @relation("TenantAppointments", fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([landlordId])
+  @@map("appointments")
+}
+
+model Contract {
+  id                    String                       @id @default(uuid())
+  roomId                String                       @map("room_id")
+  tenantId              String                       @map("tenant_id")
+  agentId               String?                      @map("agent_id")
+  startDate             DateTime                     @map("start_date")
+  endDate               DateTime?                    @map("end_date")
+  depositPaid           Decimal                      @map("deposit_paid") @db.Decimal(10, 2)
+  monthlyRent           Decimal                      @map("monthly_rent") @db.Decimal(10, 2)
+  terms                 String?
+  status                ContractStatus               @default(ACTIVE)
+  createdAt             DateTime                     @default(now()) @map("created_at")
+  landlordSignedAt      DateTime?                    @map("landlord_signed_at")
+  tenantSignedAt        DateTime?                    @map("tenant_signed_at")
+  expiryNotified        Boolean                      @default(false) @map("expiry_notified")
+  originalTenantId      String?                      @map("original_tenant_id")
+  suspendedReason       String?                      @map("suspended_reason")
+  commissions           Commission[]
+  renewalRequests       ContractRenewalRequest[]
+  terminationRequests   ContractTerminationRequest[]
+  agent                 User?                        @relation("AgentContracts", fields: [agentId], references: [id])
+  room                  Room                         @relation(fields: [roomId], references: [id])
+  tenant                User                         @relation("TenantContracts", fields: [tenantId], references: [id])
+  occupancyDeclarations RoomOccupancyDeclaration[]
+
+  @@map("contracts")
+}
+
+model ContractTerminationRequest {
+  id                     String                          @id @default(uuid())
+  contractId             String                          @map("contract_id")
+  requestedById          String                          @map("requested_by_id")
+  initiatorRole          Role                            @map("initiator_role")
+  reason                 ContractTerminationReason
+  details                String
+  requestedEffectiveDate DateTime?                       @map("requested_effective_date")
+  status                 ContractTerminationStatus       @default(PENDING)
+  depositRefundRequired  Boolean                         @default(false) @map("deposit_refund_required")
+  depositRefundAmount    Decimal?                        @map("deposit_refund_amount") @db.Decimal(10, 2)
+  refundStatus           DepositRefundStatus             @default(NOT_REQUIRED) @map("refund_status")
+  refundPaidAt           DateTime?                       @map("refund_paid_at")
+  reviewedById           String?                         @map("reviewed_by_id")
+  reviewedAt             DateTime?                       @map("reviewed_at")
+  reviewNote             String?                         @map("review_note")
+  createdAt              DateTime                        @default(now()) @map("created_at")
+  updatedAt              DateTime                        @updatedAt @map("updated_at")
+  landlordSignedAt       DateTime?                       @map("landlord_signed_at")
+  tenantSignedAt         DateTime?                       @map("tenant_signed_at")
+  attachments            ContractTerminationAttachment[]
+  contract               Contract                        @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  requestedBy            User                            @relation("TerminationRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  reviewedBy             User?                           @relation("TerminationReviewer", fields: [reviewedById], references: [id])
+
+  @@index([contractId, status])
+  @@index([status, createdAt])
+  @@map("contract_termination_requests")
+}
+
+model ContractTerminationAttachment {
+  id        String                     @id @default(uuid())
+  requestId String                     @map("request_id")
+  fileRef   String                     @map("file_ref")
+  mimeType  String                     @map("mime_type")
+  byteSize  Int                        @map("byte_size")
+  createdAt DateTime                   @default(now()) @map("created_at")
+  request   ContractTerminationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@map("contract_termination_attachments")
+}
+
+model ContractRenewalRequest {
+  id                  String                @id @default(uuid())
+  contractId          String                @map("contract_id")
+  requestedById       String                @map("requested_by_id")
+  proposedEndDate     DateTime?             @map("proposed_end_date")
+  proposedMonthlyRent Decimal?              @map("proposed_monthly_rent") @db.Decimal(10, 2)
+  note                String?
+  status              ContractRenewalStatus @default(PENDING)
+  respondedById       String?               @map("responded_by_id")
+  respondedAt         DateTime?             @map("responded_at")
+  responseNote        String?               @map("response_note")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+  contract            Contract              @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  requestedBy         User                  @relation("RenewalRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  respondedBy         User?                 @relation("RenewalResponder", fields: [respondedById], references: [id])
+
+  @@index([contractId, status])
+  @@index([status, createdAt])
+  @@map("contract_renewal_requests")
+}
+
+model Commission {
+  id         String           @id @default(uuid())
+  contractId String           @map("contract_id")
+  agentId    String           @map("agent_id")
+  amount     Decimal          @db.Decimal(10, 2)
+  note       String?
+  status     CommissionStatus @default(PENDING)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  agent      User             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  contract   Contract         @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@map("commissions")
+}
+
+model MeterReading {
+  id               String   @id @default(uuid())
+  roomId           String   @map("room_id")
+  month            Int
+  year             Int
+  electricityStart Int      @map("electricity_start")
+  electricityEnd   Int      @map("electricity_end")
+  waterStart       Int      @map("water_start")
+  waterEnd         Int      @map("water_end")
+  recordedAt       DateTime @default(now()) @map("recorded_at")
+  room             Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, month, year])
+  @@map("meter_readings")
+}
+
+model Invoice {
+  id                     String                    @id @default(uuid())
+  roomId                 String                    @map("room_id")
+  tenantId               String                    @map("tenant_id")
+  month                  Int
+  year                   Int
+  roomFee                Decimal                   @map("room_fee") @db.Decimal(10, 2)
+  electricityFee         Decimal                   @map("electricity_fee") @db.Decimal(10, 2)
+  waterFee               Decimal                   @map("water_fee") @db.Decimal(10, 2)
+  otherFee               Decimal                   @default(0) @map("other_fee") @db.Decimal(10, 2)
+  totalAmount            Decimal                   @map("total_amount") @db.Decimal(10, 2)
+  status                 InvoiceStatus             @default(UNPAID)
+  dueDate                DateTime                  @map("due_date")
+  paidAt                 DateTime?                 @map("paid_at")
+  createdAt              DateTime                  @default(now()) @map("created_at")
+  electricityStart       Int?                      @map("electricity_start")
+  electricityEnd         Int?                      @map("electricity_end")
+  electricityConsumption Int?                      @map("electricity_consumption")
+  waterConsumption       Int?                      @map("water_consumption")
+  waterOccupants         Int?                      @map("water_occupants")
+  electricityUnitPrice   Decimal?                  @map("electricity_unit_price") @db.Decimal(12, 2)
+  waterUnitPrice         Decimal?                  @map("water_unit_price") @db.Decimal(12, 2)
+  occupancyDeclarationId String?                   @map("occupancy_declaration_id")
+  internetFee            Decimal                   @default(0) @map("internet_fee") @db.Decimal(10, 2)
+  serviceFee             Decimal                   @default(0) @map("service_fee") @db.Decimal(10, 2)
+  parkingFee             Decimal                   @default(0) @map("parking_fee") @db.Decimal(10, 2)
+  occupancyDeclaration   RoomOccupancyDeclaration? @relation(fields: [occupancyDeclarationId], references: [id])
+  room                   Room                      @relation(fields: [roomId], references: [id])
+  tenant                 User                      @relation(fields: [tenantId], references: [id])
+
+  @@unique([roomId, month, year])
+  @@index([occupancyDeclarationId])
+  @@map("invoices")
+}
+
+model RoomOccupancyDeclaration {
+  id              String                     @id @default(uuid())
+  roomId          String                     @map("room_id")
+  tenantId        String                     @map("tenant_id")
+  contractId      String?                    @map("contract_id")
+  occupants       Int
+  status          OccupancyDeclarationStatus @default(PENDING)
+  declaredById    String                     @map("declared_by_id")
+  declaredAt      DateTime                   @default(now()) @map("declared_at")
+  verifiedById    String?                    @map("verified_by_id")
+  verifiedAt      DateTime?                  @map("verified_at")
+  rejectionReason String?                    @map("rejection_reason")
+  supersededAt    DateTime?                  @map("superseded_at")
+  createdAt       DateTime                   @default(now()) @map("created_at")
+  invoices        Invoice[]
+  contract        Contract?                  @relation(fields: [contractId], references: [id])
+  declaredBy      User                       @relation("DeclaredOccupancyDeclarations", fields: [declaredById], references: [id], onDelete: Cascade)
+  room            Room                       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  tenant          User                       @relation("TenantOccupancyDeclarations", fields: [tenantId], references: [id], onDelete: Cascade)
+  verifiedBy      User?                      @relation("VerifiedOccupancyDeclarations", fields: [verifiedById], references: [id])
+
+  @@index([roomId, tenantId, verifiedAt])
+  @@index([status, declaredAt])
+  @@map("room_occupancy_declarations")
+}
+
+model Conversation {
+  id        String               @id @default(uuid())
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+  taskId    String?              @map("task_id")
+  members   ConversationMember[]
+  task      MaintenanceTask?     @relation(fields: [taskId], references: [id])
+  messages  Message[]
+
+  @@index([taskId])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  conversationId String       @map("conversation_id")
+  userId         String       @map("user_id")
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@map("conversation_members")
+}
+
+model Message {
+  id              String       @id @default(uuid())
+  conversationId  String       @map("conversation_id")
+  senderId        String       @map("sender_id")
+  content         String
+  isRead          Boolean      @default(false) @map("is_read")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  messageType     MessageType  @default(TEXT) @map("message_type")
+  clientMessageId String?      @map("client_message_id")
+  attachmentRef   String?      @map("attachment_ref")
+  attachmentMime  String?      @map("attachment_mime")
+  attachmentBytes Int?         @map("attachment_bytes")
+  attachmentName  String?      @map("attachment_name")
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender          User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Report {
+  id           String             @id @default(uuid())
+  reporterId   String             @map("reporter_id")
+  targetType   String             @map("target_type")
+  targetId     String             @map("target_id")
+  reason       String
+  status       String             @default("PENDING")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  category     DisputeCategory    @default(OTHER)
+  taskId       String?            @map("task_id")
+  resolution   String?
+  resolvedById String?            @map("resolved_by_id")
+  resolvedAt   DateTime?          @map("resolved_at")
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at")
+  attachments  ReportAttachment[]
+  reporter     User               @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy   User?              @relation("DisputeResolver", fields: [resolvedById], references: [id])
+  task         MaintenanceTask?   @relation(fields: [taskId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([reporterId, createdAt])
+  @@index([taskId])
+  @@map("reports")
+}
+
+model ReportAttachment {
+  id        String   @id @default(uuid())
+  reportId  String   @map("report_id")
+  fileRef   String   @map("file_ref")
+  mimeType  String   @map("mime_type")
+  byteSize  Int      @map("byte_size")
+  createdAt DateTime @default(now()) @map("created_at")
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("report_attachments")
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  title       String
+  content     String
+  type        NotificationType
+  isRead      Boolean          @default(false) @map("is_read")
+  referenceId String?          @map("reference_id")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  readAt      DateTime?        @map("read_at")
+  dedupeKey   String?          @unique @map("dedupe_key")
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model Review {
+  id         String           @id @default(uuid())
+  reviewerId String           @map("reviewer_id")
+  targetType ReviewTargetType @map("target_type")
+  targetId   String           @map("target_id")
+  rating     Int
+  comment    String?
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  reviewer   User             @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewerId, targetType, targetId])
+  @@index([targetType, targetId])
+  @@map("reviews")
+}
+
+model MaintenanceTask {
+  id                     String                       @id @default(uuid())
+  landlordId             String                       @map("landlord_id")
+  propertyId             String                       @map("property_id")
+  roomId                 String?                      @map("room_id")
+  title                  String
+  description            String
+  category               ServiceCategory
+  address                String
+  latitude               Float?
+  longitude              Float?
+  budgetMin              Decimal?                     @map("budget_min") @db.Decimal(12, 2)
+  budgetMax              Decimal?                     @map("budget_max") @db.Decimal(12, 2)
+  urgency                MaintenancePriority          @default(MEDIUM)
+  preferredStartAt       DateTime?                    @map("preferred_start_at")
+  preferredEndAt         DateTime?                    @map("preferred_end_at")
+  additionalInstructions String?                      @map("additional_instructions")
+  status                 MaintenanceTaskStatus        @default(OPEN)
+  assignedStaffId        String?                      @map("assigned_staff_id")
+  assignedApplicationId  String?                      @unique @map("assigned_application_id")
+  assignedAt             DateTime?                    @map("assigned_at")
+  createdAt              DateTime                     @default(now()) @map("created_at")
+  updatedAt              DateTime                     @updatedAt @map("updated_at")
+  sourceIssueId          String                       @map("source_issue_id")
+  agreedAmount           Decimal?                     @map("agreed_amount") @db.Decimal(12, 2)
+  agreedAt               DateTime?                    @map("agreed_at")
+  negotiationVersion     Int                          @default(0) @map("negotiation_version")
+  startedAt              DateTime?                    @map("started_at")
+  completionSubmittedAt  DateTime?                    @map("completion_submitted_at")
+  completionNote         String?                      @map("completion_note")
+  completionReviewedAt   DateTime?                    @map("completion_reviewed_at")
+  completionReviewNote   String?                      @map("completion_review_note")
+  completionAttempts     Int                          @default(0) @map("completion_attempts")
+  conversations          Conversation[]
+  applications           MaintenanceTaskApplication[]
+  images                 MaintenanceTaskImage[]
+  offers                 MaintenanceTaskOffer[]
+  skills                 MaintenanceTaskSkill[]
+  assignedApplication    MaintenanceTaskApplication?  @relation("AssignedApplication", fields: [assignedApplicationId], references: [id])
+  assignedStaff          User?                        @relation("AssignedMaintenanceTasks", fields: [assignedStaffId], references: [id])
+  landlord               User                         @relation("LandlordMaintenanceTasks", fields: [landlordId], references: [id], onDelete: Cascade)
+  property               Property                     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  room                   Room?                        @relation(fields: [roomId], references: [id])
+  sourceIssue            MaintenanceRequest           @relation(fields: [sourceIssueId], references: [id], onDelete: Cascade)
+  reports                Report[]
+
+  @@index([status, category])
+  @@index([status, urgency])
+  @@index([landlordId, status])
+  @@index([assignedStaffId, status])
+  @@index([sourceIssueId])
+  @@map("maintenance_tasks")
+}
+
+model MaintenanceTaskSkill {
+  taskId    String          @map("task_id")
+  category  ServiceCategory
+  createdAt DateTime        @default(now()) @map("created_at")
+  task      MaintenanceTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, category])
+  @@index([category])
+  @@map("maintenance_task_skills")
+}
+
+model MaintenanceTaskImage {
+  id        String                   @id @default(uuid())
+  taskId    String                   @map("task_id")
+  imageUrl  String                   @map("image_url")
+  createdAt DateTime                 @default(now()) @map("created_at")
+  kind      MaintenanceTaskImageKind @default(TASK)
+  task      MaintenanceTask          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, kind])
+  @@map("maintenance_task_images")
+}
+
+model MaintenanceTaskApplication {
+  id             String                       @id @default(uuid())
+  taskId         String                       @map("task_id")
+  staffId        String                       @map("staff_id")
+  message        String?
+  status         MaintenanceApplicationStatus @default(PENDING)
+  reviewedAt     DateTime?                    @map("reviewed_at")
+  createdAt      DateTime                     @default(now()) @map("created_at")
+  updatedAt      DateTime                     @updatedAt @map("updated_at")
+  proposedAmount Decimal?                     @map("proposed_amount") @db.Decimal(12, 2)
+  staff          User                         @relation("StaffTaskApplications", fields: [staffId], references: [id], onDelete: Cascade)
+  task           MaintenanceTask              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  assignedTask   MaintenanceTask?             @relation("AssignedApplication")
+
+  @@unique([taskId, staffId])
+  @@index([taskId, status])
+  @@index([staffId, status])
+  @@map("maintenance_task_applications")
+}
+
+model MaintenanceTaskOffer {
+  id             String                 @id @default(uuid())
+  taskId         String                 @map("task_id")
+  version        Int
+  proposedById   String                 @map("proposed_by_id")
+  proposedByRole MaintenanceOfferActor  @map("proposed_by_role")
+  amount         Decimal                @db.Decimal(12, 2)
+  note           String?
+  status         MaintenanceOfferStatus @default(PENDING)
+  respondedById  String?                @map("responded_by_id")
+  respondedAt    DateTime?              @map("responded_at")
+  responseNote   String?                @map("response_note")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  proposedBy     User                   @relation("OfferProposer", fields: [proposedById], references: [id], onDelete: Cascade)
+  respondedBy    User?                  @relation("OfferResponder", fields: [respondedById], references: [id])
+  task           MaintenanceTask        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, version])
+  @@index([taskId, status])
+  @@map("maintenance_task_offers")
+}
 
 enum Role {
   ADMIN
   LANDLORD
   TENANT
-  // 🆕 STAFF: thợ / nhà cung cấp dịch vụ ĐỘC LẬP (marketplace).
-  // KHÔNG phải nhân viên của chủ trọ — đó là `StaffMembership` (bảng riêng).
-  // Tài khoản STAFF tự đăng ký, tự quản lý hồ sơ, làm việc với nhiều chủ trọ.
+  AGENT
   STAFF
-  // ⚠️ DEPRECATED: AGENT không còn được cấp cho tài khoản mới và không còn
-  // route/middleware/UI nào xử lý role này. Giá trị enum chỉ còn tồn tại để
-  // KHÔNG làm hỏng các row `users.role = 'AGENT'` đang có trong DB.
-  // Việc xoá hẳn giá trị này là một migration có mất dữ liệu (xem
-  // docs/BATCH-1-STAFF-FOUNDATION.md §5) và phải được duyệt riêng.
-  AGENT // Người dẫn đi xem / Môi giới / Cộng tác viên
 }
 
-// 🆕 Nhóm kỹ năng / loại dịch vụ của thợ (structured data, không phải text tự do)
 enum ServiceCategory {
-  ELECTRICAL // Sửa điện
-  PLUMBING // Sửa ống nước
-  WATER_LEAK // Xử lý rò rỉ nước
-  FURNITURE // Sửa chữa nội thất
-  AIR_CONDITIONER // Bảo trì máy lạnh
-  PAINTING // Sơn sửa
-  CLEANING // Vệ sinh
-  GENERAL_MAINTENANCE // Bảo trì tổng hợp
+  ELECTRICAL
+  PLUMBING
+  WATER_LEAK
+  FURNITURE
+  AIR_CONDITIONER
+  PAINTING
+  CLEANING
+  GENERAL_MAINTENANCE
 }
 
 enum RoomStatus {
@@ -47,9 +1033,9 @@ enum RoomStatus {
 }
 
 enum PostType {
-  RENT_OUT // Cho thuê phòng
-  FIND_ROOM // Tìm phòng
-  FIND_ROOMMATE // Tìm bạn ở ghép
+  RENT_OUT
+  FIND_ROOM
+  FIND_ROOMMATE
 }
 
 enum PostStatus {
@@ -74,9 +1060,6 @@ enum ContractStatus {
   SUSPENDED
 }
 
-// 🆕 Yêu cầu chấm dứt hợp đồng phải qua Admin duyệt. Tách khỏi
-// `ContractStatus` vì một hợp đồng vẫn ACTIVE trong lúc yêu cầu còn PENDING;
-// chỉ khi Admin APPROVED mới chuyển hợp đồng sang TERMINATED.
 enum ContractTerminationStatus {
   PENDING
   APPROVED
@@ -84,10 +1067,6 @@ enum ContractTerminationStatus {
   CANCELLED
 }
 
-// Lý do quyết định nghĩa vụ hoàn cọc:
-// - LANDLORD_VIOLATION: chủ trọ sai ⇒ BẮT BUỘC hoàn đủ tiền cọc.
-// - TENANT_MOVED_OUT / TENANT_VIOLATION: không mặc định hoàn cọc.
-// - MUTUAL_AGREEMENT / OTHER: Admin quyết định mức hoàn khi duyệt.
 enum ContractTerminationReason {
   TENANT_MOVED_OUT
   TENANT_VIOLATION
@@ -129,11 +1108,6 @@ enum MaintenanceStatus {
   CANCELLED
 }
 
-// 🆕 Batch 2 (điều chỉnh luồng) — TRẠNG THÁI TIẾP NHẬN sự cố của chủ trọ.
-// Tách khỏi `MaintenanceStatus` (vòng đời xử lý: PENDING/IN_PROGRESS/COMPLETED/
-// CANCELLED) vì hai câu hỏi khác nhau: "chủ trọ đã xem xét báo cáo này chưa?"
-// và "sự cố đã được xử lý xong chưa?". Gộp chung một enum sẽ không biểu diễn
-// được "cần bổ sung thông tin" và "bị từ chối" mà không làm hỏng vòng đời cũ.
 enum MaintenanceTriageStatus {
   PENDING
   REVIEWED
@@ -146,46 +1120,20 @@ enum BlacklistType {
   EMAIL
 }
 
-// 🆕 Batch 2 — trạng thái CÔNG VIỆC của marketplace thợ.
-// Chỉ 3 trạng thái cần cho Batch 2: `OPEN` (đang tìm thợ), `ASSIGNED` (đã chốt
-// đúng MỘT thợ), `CANCELLED` (chủ trọ huỷ khi chưa giao việc).
-// KHÔNG có `APPLIED`: "đã có người ứng tuyển" là sự tồn tại của bản ghi trong
-// `maintenance_task_applications`, không phải trạng thái của công việc — gộp
-// hai khái niệm vào một enum sẽ khiến việc rút đơn/trượt phải sửa ngược trạng
-// thái công việc và tạo ra trạng thái không thể biểu diễn (2 thợ cùng lúc).
-// 🆕 Batch 3 — vòng đời THỰC THI sau khi giao việc:
-//   ASSIGNED → IN_PROGRESS (thợ bắt đầu) → SUBMITTED (thợ gửi nghiệm thu)
-//   → COMPLETED (chủ trọ xác nhận) | quay lại IN_PROGRESS (chủ trọ yêu cầu làm lại).
-// `SUBMITTED` là trạng thái RIÊNG chứ không phải một cờ phụ: "thợ đã gửi nghiệm
-// thu, chờ chủ trọ quyết định" là câu hỏi khác với "công việc đang được thực
-// hiện", và việc thu hồi/nộp lại phải là chuyển trạng thái có kiểm soát (một
-// cột boolean sẽ cho phép hai lần nộp chồng nhau).
-//
-// Thứ tự khai báo: PostgreSQL luôn THÊM nhãn mới vào CUỐI kiểu enum, nên thứ tự
-// trong file này không trùng thứ tự vật lý ở DB. Vì vậy KHÔNG endpoint nào được
-// sắp xếp theo `status` ở SQL — xem `TASK_STATUS_ORDER` trong
-// `maintenanceTask.service.ts`.
 enum MaintenanceTaskStatus {
   OPEN
   ASSIGNED
+  CANCELLED
   IN_PROGRESS
   SUBMITTED
   COMPLETED
-  CANCELLED
 }
 
-// 🆕 Batch 3 — loại ảnh của công việc: ảnh HIỆN TRẠNG do chủ trọ tải lên lúc
-// đăng việc (`TASK`) và ảnh BẰNG CHỨNG NGHIỆM THU do thợ tải lên khi hoàn
-// thành (`COMPLETION`). Tách bằng một cột thay vì bảng thứ hai: cùng pipeline
-// Cloudinary `type: authenticated`, cùng `maintenance_task_images`,
-// cùng `canViewTaskEvidence`; chỉ khác ý nghĩa. Nhờ vậy yêu cầu làm lại không
-// bao giờ ghi đè/xoá ảnh hiện trạng (và ngược lại).
 enum MaintenanceTaskImageKind {
   TASK
   COMPLETION
 }
 
-// 🆕 Batch 2 — trạng thái ĐƠN ỨNG TUYỂN của một thợ cho một công việc.
 enum MaintenanceApplicationStatus {
   PENDING
   ACCEPTED
@@ -233,17 +1181,11 @@ enum CommissionStatus {
   CANCELLED
 }
 
-// 🆕 H-05: mục đích của mã OTP lưu trong `email_verification_codes`.
-// Mã phát cho purpose nào chỉ tiêu thụ được cho đúng purpose đó (purpose cũng
-// nằm trong nguyên liệu HMAC, xem `src/utils/otp.ts`).
-// Batch 2A chỉ dùng SIGNUP_VERIFY; LOGIN_STEP_UP được khai báo sẵn để Batch 2B
-// không phải sửa kiểu dữ liệu lần nữa.
 enum OtpPurpose {
   SIGNUP_VERIFY
   LOGIN_STEP_UP
 }
 
-// 🆕 Enum cho loại tin nhắn
 enum MessageType {
   TEXT
   IMAGE
@@ -251,7 +1193,6 @@ enum MessageType {
   SYSTEM
 }
 
-// 🆕 Enum cho loại thông báo
 enum NotificationType {
   APPOINTMENT
   POST_APPROVED
@@ -261,52 +1202,32 @@ enum NotificationType {
   CONTRACT
   COMMISSION
   SYSTEM
-  // 🆕 Batch 2 — thông báo của marketplace công việc (ứng tuyển / nhận việc).
   TASK
-  // 🆕 Batch 3 — thương lượng giá và vòng đời nghiệm thu.
   OFFER
-  // 🆕 Batch 4 — đánh giá công việc và tranh chấp.
   REVIEW
   DISPUTE
-  // 🆕 Occupancy — khai báo số người ở / kết quả xác minh của chủ trọ.
   OCCUPANCY
-  // 🆕 Chấm dứt / gia hạn hợp đồng — gửi cho các bên và Admin duyệt.
   CONTRACT_TERMINATION
   CONTRACT_RENEWAL
-  // 🆕 Hàng đợi Admin: tin đăng mới chờ duyệt và phiếu hỗ trợ mới.
-  // Tách khỏi SYSTEM để UI deep-link đúng màn hình xử lý.
   POST_PENDING
   SUPPORT_TICKET
-  // 🆕 Deep-link cho các luồng trước đây dùng chung SYSTEM. Nếu để SYSTEM thì
-  // client không thể biết `reference_id` trỏ tới bảng nào, nên mọi nút "Xem chi
-  // tiết" đều rơi về trang nội dung thông báo thay vì bản ghi liên quan.
   RENTAL_REQUEST
   MAINTENANCE_REQUEST
   ROOMMATE_INVITATION
   KYC
 }
 
-// 🆕 Enum cho đối tượng được đánh giá
 enum ReviewTargetType {
   POST
-  USER // chủ trọ / người ở ghép
+  USER
   ROOM
-  // 🆕 Batch 4 — đánh giá CHÍNH CÔNG VIỆC đã hoàn thành; `target_id` = task id.
-  // Chỉ người tham gia công việc (chủ trọ / thợ được giao) mới được tạo, và chỉ
-  // khi công việc đã COMPLETED — xem `review.service.ts`.
   TASK
 }
 
-// 🆕 Batch 3 — THƯƠNG LƯỢNG GIÁ.
-// `MaintenanceOfferStatus` chỉ mô tả QUYẾT ĐỊNH của một đề xuất, không mô tả
-// giá của công việc: giá đã chốt nằm ở `maintenance_tasks.agreed_amount`.
-// Nhờ tách hai thứ, lịch sử đề xuất là bất biến (chỉ đổi trạng thái, không đổi
-// số tiền/người đề xuất/thời điểm), còn giá hiện hành luôn đọc được ở một chỗ.
 enum MaintenanceOfferStatus {
   PENDING
   ACCEPTED
   REJECTED
-  // Bị thay thế bởi một đề xuất mới hơn (counter-proposal) trong cùng công việc.
   SUPERSEDED
   WITHDRAWN
 }
@@ -316,7 +1237,6 @@ enum MaintenanceOfferActor {
   STAFF
 }
 
-// 🆕 Batch 4 — phân loại tranh chấp/báo cáo gắn với công việc.
 enum DisputeCategory {
   WORK_QUALITY
   NO_SHOW
@@ -328,1303 +1248,9 @@ enum DisputeCategory {
   OTHER
 }
 
-// 🆕 Occupancy — trạng thái khai báo số người ở của khách thuê.
-// - PENDING:   khách vừa khai, chờ chủ trọ xác minh. KHÔNG dùng để tính tiền.
-// - VERIFIED:  chủ trọ đã xác minh. Chỉ trạng thái này (hoặc bản đã bị thay thế
-//              sau đó) mới được dùng cho hoá đơn của kỳ tương ứng.
-// - REJECTED:  chủ trọ từ chối kèm lý do. KHÔNG dùng để tính tiền.
-// - SUPERSEDED: đã bị một khai báo mới hơn thay thế. Vẫn là bằng chứng lịch sử
-//              cho các kỳ đã phát hành trước thời điểm bị thay thế.
 enum OccupancyDeclarationStatus {
   PENDING
   VERIFIED
   REJECTED
   SUPERSEDED
-}
-
-// ==========================================
-// 2. NGƯỜI DÙNG & HỒ SƠ
-// ==========================================
-
-model User {
-  id              String  @id @default(uuid())
-  email           String  @unique
-  passwordHash    String  @map("password_hash")
-  fullName        String  @map("full_name")
-  phone           String?
-  avatarUrl       String? @map("avatar_url")
-  role            Role    @default(TENANT)
-  isActive        Boolean @default(true) @map("is_active")
-  banReason       String? @map("ban_reason")
-  bannedAt        DateTime? @map("banned_at")
-  isEmailVerified Boolean @default(false) @map("is_email_verified")
-
-  // H-05: credential provenance.
-  // `authVersion` is bumped by every write that invalidates an in-flight
-  // credential decision (Google claim, password reset).
-  // `passwordProvenAt` answers "was this hash ever proven through the mailbox?";
-  // NULL means unproven (a password created by `register` is always unproven).
-  authVersion       Int       @default(0) @map("auth_version")
-  passwordProvenAt  DateTime? @map("password_proven_at")
-  passwordProvenVia String?   @map("password_proven_via")
-  passwordSetVia    String?   @map("password_set_via")
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  // Quan hệ
-  profile                       UserProfile?
-  roommatePreference            RoommatePreference? // 🆕 Tiêu chí tìm bạn ở ghép
-  properties                    Property[] // Dành cho Chủ trọ
-  posts                         Post[] // Bài đăng của user
-  lifestyleAnswers              UserLifestyleAnswer[]
-  tenantAppointments            Appointment[]                @relation("TenantAppointments")
-  landlordAppointments          Appointment[]                @relation("LandlordAppointments")
-  agentAppointments             Appointment[]                @relation("AgentAppointments")
-  contractsAsTenant             Contract[]                   @relation("TenantContracts")
-  contractsAsAgent              Contract[]                   @relation("AgentContracts")
-  requestedContractTerminations ContractTerminationRequest[] @relation("TerminationRequester")
-  reviewedContractTerminations  ContractTerminationRequest[] @relation("TerminationReviewer")
-  requestedContractRenewals     ContractRenewalRequest[]     @relation("RenewalRequester")
-  respondedContractRenewals     ContractRenewalRequest[]     @relation("RenewalResponder")
-  commissions                   Commission[] // Hoa hồng dành cho AGENT
-  invoices                      Invoice[] // Hóa đơn của khách thuê
-  sentMessages                  Message[]                    @relation("SentMessages")
-  conversationMembers           ConversationMember[]
-  reports                       Report[]
-  notifications                 Notification[] // 🆕 Thông báo
-  reviews                       Review[] // 🆕 Đánh giá của user
-  favorites                     Favorite[] // 🆕 Tin đăng yêu thích
-  refreshTokens                 RefreshToken[]
-  passwordResetTokens           PasswordResetToken[]
-  emailVerificationCodes        EmailVerificationCode[]
-  auditLogs                     AuditLog[]
-  supportTickets                SupportTicket[]
-  maintenanceRequests           MaintenanceRequest[]         @relation("TenantMaintenanceRequests")
-  landlordMaintenanceRequests   MaintenanceRequest[]         @relation("LandlordMaintenanceRequests")
-  rentalRequests                RentalRequest[]
-  landlordRentalRequests        RentalRequest[]              @relation("LandlordRentalRequests")
-  sentRoommateInvitations       RoommateInvitation[]         @relation("SentRoommateInvitations")
-  receivedRoommateInvitations   RoommateInvitation[]         @relation("ReceivedRoommateInvitations")
-  kycSubmission                 KycSubmission?
-  reviewedKycSubmissions        KycSubmission[]              @relation("KycReviewer")
-  staffMemberships              StaffMembership[]            @relation("StaffUser")
-  landlordStaff                 StaffMembership[]            @relation("StaffLandlord")
-  staffProfile                  StaffProfile? // 🆕 hồ sơ thợ độc lập (marketplace)
-  // 🆕 Batch 2 — marketplace công việc bảo trì
-  maintenanceTasks              MaintenanceTask[]            @relation("LandlordMaintenanceTasks")
-  assignedMaintenanceTasks      MaintenanceTask[]            @relation("AssignedMaintenanceTasks")
-  maintenanceTaskApplications   MaintenanceTaskApplication[] @relation("StaffTaskApplications")
-  // 🆕 Batch 3 — thương lượng giá (lịch sử bất biến, hai chiều chủ trọ/thợ)
-  offersProposed                MaintenanceTaskOffer[]       @relation("OfferProposer")
-  offersResponded               MaintenanceTaskOffer[]       @relation("OfferResponder")
-  // 🆕 Batch 4 — tranh chấp do admin xử lý
-  disputesResolved              Report[]                     @relation("DisputeResolver")
-  // 🆕 Occupancy — khai báo số người ở (tenant khai, chủ trọ xác minh)
-  occupancyDeclarations         RoomOccupancyDeclaration[]   @relation("TenantOccupancyDeclarations")
-  occupancyDeclarationsMade     RoomOccupancyDeclaration[]   @relation("DeclaredOccupancyDeclarations")
-  occupancyDeclarationsVerified RoomOccupancyDeclaration[]   @relation("VerifiedOccupancyDeclarations")
-  blacklistedEntries            Blacklist[]
-
-  @@index([role])
-  @@map("users")
-}
-
-model RefreshToken {
-  id        String    @id @default(uuid())
-  userId    String    @map("user_id")
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, revokedAt])
-  @@map("refresh_tokens")
-}
-
-model EmailVerificationCode {
-  id        String    @id @default(uuid())
-  userId    String    @map("user_id")
-  codeHash  String    @map("code_hash")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  // H-05/OTP: mục đích của challenge. OTP phát cho purpose nào chỉ tiêu thụ được
-  // cho đúng purpose đó (purpose cũng nằm trong nguyên liệu HMAC).
-  // Default SIGNUP_VERIFY để row cũ (trước Batch 2A) mang đúng purpose mà chúng
-  // từng được phát hành.
-  purpose OtpPurpose @default(SIGNUP_VERIFY)
-
-  // Ngân sách thử của TỪNG row: đổi hằng số trong code không làm thay đổi
-  // challenge đã phát hành trước đó.
-  attempts    Int @default(0)
-  maxAttempts Int @default(5) @map("max_attempts")
-
-  // Phiên bản cấu trúc HMAC (pepper + input). NULL = row cũ dùng SHA-256 không
-  // khóa; verifier mới cố tình KHÔNG khớp nên các row này không thể bị tiêu thụ
-  // sau khi triển khai. Không backfill, không đánh dấu xác minh.
-  hmacVersion Int? @map("hmac_version")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, usedAt, expiresAt])
-  @@map("email_verification_codes")
-}
-
-model PasswordResetToken {
-  id        String    @id @default(uuid())
-  userId    String    @map("user_id")
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, expiresAt])
-  @@map("password_reset_tokens")
-}
-
-model AuditLog {
-  id         String   @id @default(uuid())
-  userId     String?  @map("user_id")
-  action     String
-  entityType String   @map("entity_type")
-  entityId   String?  @map("entity_id")
-  ipAddress  String?  @map("ip_address")
-  userAgent  String?  @map("user_agent")
-  metadata   Json?
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  @@index([userId, createdAt])
-  @@index([entityType, entityId])
-  @@map("audit_logs")
-}
-
-model ContentFilterKeyword {
-  id        String   @id @default(uuid())
-  keyword   String   @unique
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  @@index([createdAt])
-  @@map("content_filter_keywords")
-}
-
-model KycSubmission {
-  id               String    @id @default(uuid())
-  userId           String    @unique @map("user_id")
-  idNumber         String    @map("id_number")
-  idNumberHash     String?   @unique @map("id_number_hash")
-  permanentAddress String    @map("permanent_address")
-  // Ảnh CCCD chỉ cần trong lúc chờ duyệt. Khi hồ sơ được APPROVED, ảnh được xoá
-  // khỏi Cloudinary và hai cột này được đặt NULL (giữ lại idNumber/địa chỉ để
-  // đối soát lịch sử, nhưng không giữ ảnh giấy tờ sau khi đã xác thực).
-  frontIdUrl       String?   @map("front_id_url")
-  backIdUrl        String?   @map("back_id_url")
-  status           KycStatus @default(PENDING)
-  rejectionReason  String?   @map("rejection_reason")
-  reviewedById     String?   @map("reviewed_by_id")
-  reviewedAt       DateTime? @map("reviewed_at")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
-
-  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviewedBy User? @relation("KycReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-
-  @@index([status, createdAt])
-  @@map("kyc_submissions")
-}
-
-model SupportTicket {
-  id          String              @id @default(uuid())
-  userId      String?             @map("user_id")
-  roomId      String?             @map("room_id")
-  guestEmail  String?             @map("guest_email")
-  guestName   String?             @map("guest_name")
-  guestPhone  String?             @map("guest_phone")
-  category    String
-  subject     String
-  description String
-  status      SupportTicketStatus @default(OPEN)
-  priority    MaintenancePriority @default(MEDIUM)
-  adminReply  String?             @map("admin_reply")
-  resolvedAt  DateTime?           @map("resolved_at")
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime            @updatedAt @map("updated_at")
-
-  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
-  room Room? @relation(fields: [roomId], references: [id], onDelete: SetNull)
-
-  @@index([userId, status])
-  @@index([status, createdAt])
-  @@map("support_tickets")
-}
-
-model Blacklist {
-  id          String        @id @default(uuid())
-  type        BlacklistType
-  value       String        @unique
-  reason      String?
-  createdById String?       @map("created_by_id")
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
-
-  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
-
-  @@index([type, value])
-  @@map("blacklists")
-}
-
-model MaintenanceRequest {
-  id              String                  @id @default(uuid())
-  tenantId        String                  @map("tenant_id")
-  landlordId      String                  @map("landlord_id")
-  roomId          String                  @map("room_id")
-  title           String
-  description     String
-  priority        MaintenancePriority     @default(MEDIUM)
-  status          MaintenanceStatus       @default(PENDING)
-  // 🆕 Batch 2 (điều chỉnh luồng) — sự cố là BÁO CÁO của khách thuê, không phải
-  // công việc marketplace. `category` cho phép gợi ý sẵn danh mục khi chủ trọ
-  // chuyển báo cáo thành công việc; NULL = báo cáo cũ chưa phân loại.
-  category        ServiceCategory?
-  // Trạng thái tiếp nhận + lý do: chủ trọ từ chối hoặc yêu cầu bổ sung thông tin
-  // thì phải nói rõ lý do, ngược lại khách thuê không biết cần làm gì.
-  triageStatus    MaintenanceTriageStatus @default(PENDING) @map("triage_status")
-  triageNote      String?                 @map("triage_note")
-  triageUpdatedAt DateTime?               @map("triage_updated_at")
-  resolvedAt      DateTime?               @map("resolved_at")
-  createdAt       DateTime                @default(now()) @map("created_at")
-  updatedAt       DateTime                @updatedAt @map("updated_at")
-
-  tenant   User @relation("TenantMaintenanceRequests", fields: [tenantId], references: [id], onDelete: Cascade)
-  landlord User @relation("LandlordMaintenanceRequests", fields: [landlordId], references: [id], onDelete: Cascade)
-  room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
-
-  // 🆕 Ảnh hiện trạng do khách thuê gửi kèm báo cáo.
-  images MaintenanceRequestImage[]
-  // 🆕 Công việc marketplace được tạo TỪ sự cố này (1-n: sau khi huỷ công việc,
-  // chủ trọ được phép đăng lại từ cùng một sự cố).
-  tasks  MaintenanceTask[]
-
-  @@index([tenantId, status])
-  @@index([landlordId, status])
-  @@index([landlordId, triageStatus])
-  @@map("maintenance_requests")
-}
-
-// 🆕 Batch 2 (điều chỉnh luồng) — ảnh hiện trạng của BÁO CÁO sự cố.
-// Tách khỏi `maintenance_task_images` vì hai vòng đời khác nhau: ảnh sự cố là
-// bằng chứng do khách thuê gửi (không được xoá khi chủ trọ sửa công việc).
-model MaintenanceRequestImage {
-  id        String   @id @default(uuid())
-  requestId String   @map("request_id")
-  imageUrl  String   @map("image_url")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  request MaintenanceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-  @@map("maintenance_request_images")
-}
-
-model RentalRequest {
-  id              String              @id @default(uuid())
-  tenantId        String              @map("tenant_id")
-  landlordId      String              @map("landlord_id")
-  roomId          String              @map("room_id")
-  moveInDate      DateTime            @map("move_in_date")
-  leaseTermMonths Int                 @map("lease_term_months")
-  occupantsCount  Int                 @default(1) @map("occupants_count")
-  note            String?
-  status          RentalRequestStatus @default(SUBMITTED)
-  createdAt       DateTime            @default(now()) @map("created_at")
-  updatedAt       DateTime            @updatedAt @map("updated_at")
-
-  tenant   User    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  landlord User    @relation("LandlordRentalRequests", fields: [landlordId], references: [id], onDelete: Cascade)
-  room     Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  post     Post?   @relation(fields: [postId], references: [id])
-  postId   String?
-
-  @@index([tenantId, status])
-  @@index([landlordId, status])
-  @@map("rental_requests")
-}
-
-model RoommateInvitation {
-  id          String           @id @default(uuid())
-  senderId    String           @map("sender_id")
-  recipientId String           @map("recipient_id")
-  postId      String?          @map("post_id")
-  roomId      String?          @map("room_id")
-  message     String?
-  status      InvitationStatus @default(PENDING)
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
-
-  sender    User  @relation("SentRoommateInvitations", fields: [senderId], references: [id], onDelete: Cascade)
-  recipient User  @relation("ReceivedRoommateInvitations", fields: [recipientId], references: [id], onDelete: Cascade)
-  post      Post? @relation(fields: [postId], references: [id], onDelete: SetNull)
-  room      Room? @relation(fields: [roomId], references: [id], onDelete: SetNull)
-
-  @@unique([senderId, recipientId])
-  @@index([recipientId, status])
-  @@map("roommate_invitations")
-}
-
-model UserProfile {
-  id               String    @id @default(uuid())
-  userId           String    @unique @map("user_id")
-  gender           String?
-  dob              DateTime?
-  bio              String?
-  occupation       String?   @map("occupation") // Sinh viên, Nhân viên văn phòng, Môi giới...
-  emergencyContact String?   @map("emergency_contact")
-  createdAt        DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("user_profiles")
-}
-
-model StaffMembership {
-  id          String            @id @default(uuid())
-  landlordId  String            @map("landlord_id")
-  userId      String            @map("user_id")
-  permissions StaffPermission[]
-  isActive    Boolean           @default(true) @map("is_active")
-  createdAt   DateTime          @default(now()) @map("created_at")
-  updatedAt   DateTime          @updatedAt @map("updated_at")
-
-  landlord User @relation("StaffLandlord", fields: [landlordId], references: [id], onDelete: Cascade)
-  user     User @relation("StaffUser", fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([landlordId, userId])
-  @@index([landlordId, isActive])
-  @@map("staff_memberships")
-}
-
-// 🆕 HỒ SƠ THỢ ĐỘC LẬP (staff marketplace)
-// Tách hoàn toàn khỏi `StaffMembership`: đây là tài khoản role = STAFF, tự đăng
-// ký, không trực thuộc chủ trọ nào và có thể nhận việc của nhiều chủ trọ.
-// Không chứa email/số điện thoại: những trường đó thuộc `users` (một nguồn duy
-// nhất), tránh hai bản sao lệch nhau.
-model StaffProfile {
-  id             String   @id @default(uuid())
-  userId         String   @unique @map("user_id")
-  // Mô tả năng lực / kinh nghiệm (text do chính thợ nhập)
-  description    String?
-  // Khu vực hành nghề + toạ độ dùng để tính khoảng cách tới bất động sản.
-  // NULL = thợ CHƯA khai báo toạ độ; caller phải xử lý riêng, tuyệt đối không
-  // được coi NULL là (0,0) khi tính khoảng cách.
-  serviceAddress String?  @map("service_address")
-  latitude       Float?
-  longitude      Float?
-  // Khoảng giá mong muốn (VNĐ). NULL = "thương lượng".
-  priceMin       Decimal? @map("price_min") @db.Decimal(12, 2)
-  priceMax       Decimal? @map("price_max") @db.Decimal(12, 2)
-  // Trạng thái sẵn sàng nhận việc. Trạng thái tài khoản (khoá/mở) vẫn là
-  // `users.is_active` — không nhân đôi khái niệm.
-  isAvailable    Boolean  @default(true) @map("is_available")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  skills StaffSkill[]
-
-  @@index([isAvailable])
-  @@map("staff_profiles")
-}
-
-// 🆕 Kỹ năng của thợ: 1 dòng / 1 nhóm dịch vụ, có ràng buộc duy nhất
-// (staff_profile_id, category) nên không thể khai trùng một kỹ năng.
-model StaffSkill {
-  staffProfileId String          @map("staff_profile_id")
-  category       ServiceCategory
-  createdAt      DateTime        @default(now()) @map("created_at")
-
-  staffProfile StaffProfile @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
-
-  @@id([staffProfileId, category])
-  @@index([category]) // lọc "thợ theo kỹ năng" (khám phá thợ / gợi ý việc)
-  @@map("staff_skills")
-}
-
-// ==========================================
-// 3. QUẢN LÝ NHÀ TRỌ & PHÒNG
-// ==========================================
-
-model Property {
-  id          String   @id @default(uuid())
-  landlordId  String   @map("landlord_id")
-  name        String // Tên dãy trọ / Tòa nhà
-  address     String // Địa chỉ chi tiết
-  province    String // Tỉnh/Thành phố
-  district    String // Quận/Huyện
-  ward        String // Phường/Xã
-  description String?
-  rules       String? // Nội quy nhà trọ
-  latitude    Float? // 🆕 Toạ độ cho Map View
-  longitude   Float? // 🆕 Toạ độ cho Map View
-  createdAt   DateTime @default(now()) @map("created_at")
-
-  landlord            User              @relation(fields: [landlordId], references: [id], onDelete: Cascade)
-  rooms               Room[]
-  posts               Post[]
-  images              PropertyImage[] // 🆕 Ảnh cụm trọ
-  maintenanceTasks    MaintenanceTask[] // 🆕 Batch 2 — công việc bảo trì gắn với cơ sở
-  propertyAmenities   PropertyAmenity[] // 🆕 Tiện ích chung tòa nhà
-
-  @@map("properties")
-}
-
-// 🆕 Tiện ích chung của tòa nhà (thang máy, bảo vệ, camera...)
-model PropertyAmenity {
-  propertyId String @map("property_id")
-  amenityId  String @map("amenity_id")
-
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  amenity  Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
-
-  @@id([propertyId, amenityId])
-  @@map("property_amenities")
-}
-
-// 🆕 Ảnh của cụm nhà trọ (tách riêng khỏi ảnh bài đăng)
-model PropertyImage {
-  id         String  @id @default(uuid())
-  propertyId String  @map("property_id")
-  imageUrl   String  @map("image_url")
-  isPrimary  Boolean @default(false) @map("is_primary")
-
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-
-  @@map("property_images")
-}
-
-model Room {
-  id              String     @id @default(uuid())
-  propertyId      String     @map("property_id")
-  roomNumber      String     @map("room_number") // Số phòng (Ví dụ: P.101)
-  priceMonthly    Decimal    @map("price_monthly") @db.Decimal(10, 2) // Giá thuê theo tháng
-  priceYearly     Decimal?   @map("price_yearly") @db.Decimal(10, 2) // Giá ưu đãi thuê dài hạn (nếu hợp đồng 1 năm)
-  depositAmount   Decimal    @default(0) @map("deposit_amount") @db.Decimal(10, 2) // Tiền cọc bắt buộc
-  electricityRate Decimal?   @map("electricity_rate") @db.Decimal(10, 2)
-  waterRate       Decimal?   @map("water_rate") @db.Decimal(10, 2)
-  internetFee     Decimal?   @map("internet_fee") @db.Decimal(10, 2)
-  serviceFee      Decimal?   @map("service_fee") @db.Decimal(10, 2)
-  parkingFee      Decimal?   @map("parking_fee") @db.Decimal(10, 2)
-  area            Float // Diện tích (m2)
-  maxOccupants    Int        @default(2) @map("max_occupants")
-  floor           Int?       @map("floor") // Tầng của phòng (Ví dụ: 1, 2, 3...)
-  waterBillingType String?   @default("BY_OCCUPANT") @map("water_billing_type") // BY_OCCUPANT hoặc BY_METER
-  bedType         String?    @map("bed_type") // Loại giường: Giường đơn, Giường đôi, Giường tầng, v.v.
-  balconyDirection String?   @map("balcony_direction") // Hướng ban công: Đông, Tây, Nam, Bắc, Đông Nam,...
-  status          RoomStatus @default(AVAILABLE)
-  createdAt       DateTime   @default(now()) @map("created_at")
-
-  property              Property                   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  roomAmenities         RoomAmenity[]
-  posts                 Post[]
-  appointments          Appointment[]
-  contracts             Contract[]
-  meterReadings         MeterReading[]
-  invoices              Invoice[]
-  supportTickets        SupportTicket[]
-  maintenanceRequests   MaintenanceRequest[]
-  rentalRequests        RentalRequest[]
-  maintenanceTasks      MaintenanceTask[] // 🆕 Batch 2 — công việc bảo trì gắn với phòng
-  occupancyDeclarations RoomOccupancyDeclaration[] // 🆕 số người ở do tenant khai
-  roommateInvitations   RoommateInvitation[]
-
-  @@index([status])
-  @@map("rooms")
-}
-
-model Amenity {
-  id         String            @id @default(uuid())
-  name       String            @unique // Điều hòa, Nóng lạnh, Máy giặt, Giường...
-  iconUrl    String?           @map("icon_url")
-  rooms      RoomAmenity[]
-  properties PropertyAmenity[]
-
-  @@map("amenities")
-}
-
-model RoomAmenity {
-  roomId    String @map("room_id")
-  amenityId String @map("amenity_id")
-
-  room    Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
-
-  @@id([roomId, amenityId])
-  @@map("room_amenities")
-}
-
-// ==========================================
-// 4. BÀI ĐĂNG & HÌNH ẢNH
-// ==========================================
-
-model Post {
-  id          String     @id @default(uuid())
-  authorId    String     @map("author_id")
-  propertyId  String?    @map("property_id")
-  roomId      String?    @map("room_id")
-  title       String
-  description String
-  price       Decimal?   @db.Decimal(10, 2)
-  postType    PostType   @map("post_type")
-  status      PostStatus @default(PENDING)
-  viewCount   Int        @default(0) @map("view_count") // 🆕 Lượt xem
-  expiredAt   DateTime?  @map("expired_at") // 🆕 Hạn đăng
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
-
-  author              User                 @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  property            Property?            @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  room                Room?                @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  images              PostImage[]
-  appointments        Appointment[] // 🆕 Lịch hẹn phát sinh từ bài đăng
-  favorites           Favorite[] // 🆕 Được yêu thích bởi ai
-  rentalRequests      RentalRequest[]
-  roommateInvitations RoommateInvitation[]
-
-  @@index([status, postType]) // Thêm dòng này để lọc bài đăng đã duyệt cực nhanh
-  @@index([authorId])
-  @@map("posts")
-}
-
-model PostImage {
-  id        String  @id @default(uuid())
-  postId    String  @map("post_id")
-  imageUrl  String  @map("image_url")
-  isPrimary Boolean @default(false) @map("is_primary")
-
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@map("post_images")
-}
-
-// 🆕 Tin đăng yêu thích (bookmark)
-model Favorite {
-  userId    String   @map("user_id")
-  postId    String   @map("post_id")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-
-  @@id([userId, postId])
-  @@map("favorites")
-}
-
-// ==========================================
-// 5. KHẢO SÁT & MATCHING Ở GHÉP
-// ==========================================
-
-model LifestyleQuestion {
-  id           String                @id @default(uuid())
-  questionText String                @map("question_text")
-  category     String // Giờ giấc, Vệ sinh, Thú cưng...
-  weight       Int                   @default(1) // 🆕 Trọng số khi tính điểm matching
-  options      LifestyleOption[]
-  answers      UserLifestyleAnswer[]
-
-  @@map("lifestyle_questions")
-}
-
-model LifestyleOption {
-  id         String @id @default(uuid())
-  questionId String @map("question_id")
-  optionText String @map("option_text")
-  scoreValue Int    @default(0) @map("score_value")
-
-  question LifestyleQuestion     @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  answers  UserLifestyleAnswer[]
-
-  @@map("lifestyle_options")
-}
-
-model UserLifestyleAnswer {
-  id         String @id @default(uuid())
-  userId     String @map("user_id")
-  questionId String @map("question_id")
-  optionId   String @map("option_id")
-
-  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question LifestyleQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  option   LifestyleOption   @relation(fields: [optionId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, questionId])
-  @@map("user_lifestyle_answers")
-}
-
-// 🆕 Tiêu chí mong muốn về bạn ở ghép (dùng cho matching)
-model RoommatePreference {
-  id                   String    @id @default(uuid())
-  userId               String    @unique @map("user_id")
-  budgetMin            Decimal?  @map("budget_min") @db.Decimal(10, 2)
-  budgetMax            Decimal?  @map("budget_max") @db.Decimal(10, 2)
-  preferredGender      String?   @map("preferred_gender") // MALE / FEMALE / ANY
-  preferredProvince    String?   @map("preferred_province")
-  preferredDistrict    String?   @map("preferred_district")
-  preferredWard        String?   @map("preferred_ward")
-  hasRoom              Boolean?  @map("has_room")
-  currentProvince      String?   @map("current_province")
-  currentDistrict      String?   @map("current_district")
-  currentWard          String?   @map("current_ward")
-  currentAddress       String?   @map("current_address")
-  currentRent          Decimal?  @map("current_rent") @db.Decimal(10, 2)
-  currentArea          Decimal?  @map("current_area") @db.Decimal(8, 2)
-  currentOccupants     Int?      @map("current_occupants")
-  roommateSlots        Int?      @map("roommate_slots")
-  moveInDate           DateTime? @map("move_in_date")
-  smokingAllowed       Boolean?  @map("smoking_allowed")
-  petAllowed           Boolean?  @map("pet_allowed")
-  cleanlinessLevel     Int?      @map("cleanliness_level") // 1-5
-  sleepSchedule        String?   @map("sleep_schedule") // EARLY / LATE / FLEXIBLE
-  occupationPreference String?   @map("occupation_preference")
-  note                 String?
-  createdAt            DateTime  @default(now()) @map("created_at")
-  updatedAt            DateTime  @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@map("roommate_preferences")
-}
-
-// ==========================================
-// 6. ĐẶT LỊCH HẸN, HỢP ĐỒNG & HOA HỒNG AGENT
-// ==========================================
-
-model Appointment {
-  id              String            @id @default(uuid())
-  tenantId        String            @map("tenant_id")
-  landlordId      String            @map("landlord_id")
-  agentId         String?           @map("agent_id") // Người dẫn đi xem (nếu có)
-  roomId          String?           @map("room_id")
-  postId          String?           @map("post_id") // 🆕 Lịch hẹn đến từ bài đăng nào
-  appointmentTime DateTime          @map("appointment_time")
-  note            String?
-  status          AppointmentStatus @default(PENDING)
-  createdAt       DateTime          @default(now()) @map("created_at")
-
-  tenant   User  @relation("TenantAppointments", fields: [tenantId], references: [id], onDelete: Cascade)
-  landlord User  @relation("LandlordAppointments", fields: [landlordId], references: [id], onDelete: Cascade)
-  agent    User? @relation("AgentAppointments", fields: [agentId], references: [id], onDelete: SetNull)
-  room     Room? @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  post     Post? @relation(fields: [postId], references: [id], onDelete: SetNull) // 🆕
-
-  @@index([tenantId])
-  @@index([landlordId])
-  @@map("appointments")
-}
-
-model Contract {
-  id          String         @id @default(uuid())
-  roomId      String         @map("room_id")
-  tenantId    String         @map("tenant_id")
-  agentId     String?        @map("agent_id") // Agent chốt được hợp đồng này
-  startDate   DateTime       @map("start_date")
-  endDate     DateTime?      @map("end_date")
-  depositPaid Decimal        @map("deposit_paid") @db.Decimal(10, 2) // Tiền cọc thực tế đã thu
-  monthlyRent Decimal        @map("monthly_rent") @db.Decimal(10, 2) // Giá chốt thuê hàng tháng
-  terms       String? // Điều khoản hợp đồng
-  status      ContractStatus @default(ACTIVE)
-  originalTenantId String?   @map("original_tenant_id") // Lưu lại tenant gốc khi tạm chuyển quyền do bị ban
-  suspendedReason  String?   @map("suspended_reason")  // Lý do tạm đình chỉ (VD: user bị ban)
-  expiryNotified   Boolean   @default(false) @map("expiry_notified") // Đã thông báo sắp hết hạn 1 tháng
-  createdAt   DateTime       @default(now()) @map("created_at")
-
-  room                  Room                         @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  tenant                User                         @relation("TenantContracts", fields: [tenantId], references: [id], onDelete: Restrict)
-  agent                 User?                        @relation("AgentContracts", fields: [agentId], references: [id], onDelete: SetNull)
-  commissions           Commission[]
-  occupancyDeclarations RoomOccupancyDeclaration[] // 🆕 khai báo số người gắn hợp đồng
-  terminationRequests   ContractTerminationRequest[]
-  renewalRequests       ContractRenewalRequest[]
-
-  @@map("contracts")
-}
-
-// 🆕 YÊU CẦU CHẤM DỨT HỢP ĐỒNG.
-//
-// Luồng: một bên (chủ trọ hoặc người thuê) gửi yêu cầu kèm BẰNG CHỨNG ảnh →
-// Admin xem và APPROVED/REJECTED. Hợp đồng chỉ chuyển TERMINATED khi Admin
-// duyệt, nhờ vậy không bên nào đơn phương xoá hiệu lực hợp đồng.
-//
-// `depositRefundAmount` được chốt tại thời điểm Admin duyệt và đóng băng trên
-// yêu cầu; `refundStatus` theo dõi việc chủ trọ đã chuyển tiền hay chưa.
-model ContractTerminationRequest {
-  id                     String                    @id @default(uuid())
-  contractId             String                    @map("contract_id")
-  requestedById          String                    @map("requested_by_id")
-  initiatorRole          Role                      @map("initiator_role")
-  reason                 ContractTerminationReason
-  details                String
-  requestedEffectiveDate DateTime?                 @map("requested_effective_date")
-  status                 ContractTerminationStatus @default(PENDING)
-
-  // Nghĩa vụ hoàn cọc — server tự tính mặc định, Admin chốt khi duyệt.
-  depositRefundRequired Boolean             @default(false) @map("deposit_refund_required")
-  depositRefundAmount   Decimal?            @map("deposit_refund_amount") @db.Decimal(10, 2)
-  refundStatus          DepositRefundStatus @default(NOT_REQUIRED) @map("refund_status")
-  refundPaidAt          DateTime?           @map("refund_paid_at")
-
-  reviewedById String?   @map("reviewed_by_id")
-  reviewedAt   DateTime? @map("reviewed_at")
-  reviewNote   String?   @map("review_note")
-
-  landlordSignedAt DateTime? @map("landlord_signed_at")
-  tenantSignedAt   DateTime? @map("tenant_signed_at")
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  contract    Contract                        @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  requestedBy User                            @relation("TerminationRequester", fields: [requestedById], references: [id], onDelete: Cascade)
-  reviewedBy  User?                           @relation("TerminationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  attachments ContractTerminationAttachment[]
-
-  @@index([contractId, status])
-  @@index([status, createdAt])
-  @@map("contract_termination_requests")
-}
-
-// Ảnh bằng chứng lưu Cloudinary `authenticated`; DB chỉ giữ public_id.
-model ContractTerminationAttachment {
-  id        String   @id @default(uuid())
-  requestId String   @map("request_id")
-  fileRef   String   @map("file_ref")
-  mimeType  String   @map("mime_type")
-  byteSize  Int      @map("byte_size")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  request ContractTerminationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-
-  @@index([requestId])
-  @@map("contract_termination_attachments")
-}
-
-// 🆕 YÊU CẦU GIA HẠN / KÝ TIẾP.
-//
-// `proposedEndDate = null` nghĩa là ký tiếp KHÔNG THỜI HẠN. Chỉ bên còn lại
-// được phản hồi; khi APPROVED, hợp đồng được cập nhật và chuyển lại ACTIVE
-// (nếu đã EXPIRED), phòng được giữ/claim lại trong cùng transaction.
-model ContractRenewalRequest {
-  id                  String                @id @default(uuid())
-  contractId          String                @map("contract_id")
-  requestedById       String                @map("requested_by_id")
-  proposedEndDate     DateTime?             @map("proposed_end_date")
-  proposedMonthlyRent Decimal?              @map("proposed_monthly_rent") @db.Decimal(10, 2)
-  note                String?
-  status              ContractRenewalStatus @default(PENDING)
-
-  respondedById String?   @map("responded_by_id")
-  respondedAt   DateTime? @map("responded_at")
-  responseNote  String?   @map("response_note")
-
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  requestedBy User     @relation("RenewalRequester", fields: [requestedById], references: [id], onDelete: Cascade)
-  respondedBy User?    @relation("RenewalResponder", fields: [respondedById], references: [id], onDelete: SetNull)
-
-  @@index([contractId, status])
-  @@index([status, createdAt])
-  @@map("contract_renewal_requests")
-}
-
-model Commission {
-  id         String           @id @default(uuid())
-  contractId String           @map("contract_id")
-  agentId    String           @map("agent_id")
-  amount     Decimal          @db.Decimal(10, 2) // Số tiền hoa hồng được hưởng
-  note       String? // Phí môi giới / Dẫn khách chốt phòng
-  status     CommissionStatus @default(PENDING)
-  createdAt  DateTime         @default(now()) @map("created_at")
-
-  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  agent    User     @relation(fields: [agentId], references: [id], onDelete: Cascade)
-
-  @@map("commissions")
-}
-
-// ==========================================
-// 7. ĐIỆN NƯỚC & HÓA ĐƠN HÀNG THÁNG
-// ==========================================
-
-model MeterReading {
-  id               String   @id @default(uuid())
-  roomId           String   @map("room_id")
-  month            Int // Tháng (1-12)
-  year             Int // Năm
-  electricityStart Int      @map("electricity_start")
-  electricityEnd   Int      @map("electricity_end")
-  waterStart       Int      @map("water_start")
-  waterEnd         Int      @map("water_end")
-  recordedAt       DateTime @default(now()) @map("recorded_at")
-
-  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
-
-  @@unique([roomId, month, year])
-  @@map("meter_readings")
-}
-
-model Invoice {
-  id                     String        @id @default(uuid())
-  roomId                 String        @map("room_id")
-  tenantId               String        @map("tenant_id")
-  month                  Int
-  year                   Int
-  roomFee                Decimal       @map("room_fee") @db.Decimal(10, 2)
-  electricityFee         Decimal       @map("electricity_fee") @db.Decimal(10, 2)
-  waterFee               Decimal       @map("water_fee") @db.Decimal(10, 2)
-  // Phí cố định lấy từ cấu hình phòng tại thời điểm phát hành (snapshot).
-  // Cột mặc định 0 để hoá đơn cũ/thiếu cấu hình vẫn đọc và cộng tiền được.
-  internetFee            Decimal       @default(0) @map("internet_fee") @db.Decimal(10, 2)
-  serviceFee             Decimal       @default(0) @map("service_fee") @db.Decimal(10, 2)
-  parkingFee             Decimal       @default(0) @map("parking_fee") @db.Decimal(10, 2)
-  otherFee               Decimal       @default(0) @map("other_fee") @db.Decimal(10, 2)
-  totalAmount            Decimal       @map("total_amount") @db.Decimal(10, 2)
-  // 🆕 Snapshot tính tiền tại thời điểm PHÁT HÀNH. Các cột nullable để hoá đơn
-  // cũ (trước delta này) vẫn đọc được; hoá đơn mới luôn ghi đủ. Nhờ vậy đổi giá
-  // điện/nước hoặc số người sau đó KHÔNG làm sai lịch sử.
-  electricityStart       Int?          @map("electricity_start")
-  electricityEnd         Int?          @map("electricity_end")
-  electricityConsumption Int?          @map("electricity_consumption")
-  waterConsumption       Int?          @map("water_consumption")
-  // Số người ĐÃ ĐƯỢC CHỦ TRỌ XÁC MINH dùng để tính tiền nước của kỳ này.
-  waterOccupants         Int?          @map("water_occupants")
-  electricityUnitPrice   Decimal?      @map("electricity_unit_price") @db.Decimal(12, 2)
-  waterUnitPrice         Decimal?      @map("water_unit_price") @db.Decimal(12, 2)
-  // Bản khai báo đã dùng — truy vết khi có tranh chấp.
-  occupancyDeclarationId String?       @map("occupancy_declaration_id")
-  status                 InvoiceStatus @default(UNPAID)
-  dueDate                DateTime      @map("due_date")
-  paidAt                 DateTime?     @map("paid_at")
-  createdAt              DateTime      @default(now()) @map("created_at")
-
-  room                 Room                      @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  tenant               User                      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  occupancyDeclaration RoomOccupancyDeclaration? @relation(fields: [occupancyDeclarationId], references: [id], onDelete: SetNull)
-
-  @@unique([roomId, month, year]) // 🆕 Tránh tạo trùng hóa đơn cho cùng phòng/tháng/năm
-  @@index([occupancyDeclarationId])
-  @@map("invoices")
-}
-
-// 🆕 OCCUPANCY — lịch sử khai báo số người ở của một khách thuê cho một phòng.
-//
-// Mỗi lần số người thay đổi, một ROW MỚI được tạo; row cũ chuyển SUPERSEDED
-// (không sửa nội dung đã khai). Nhờ vậy:
-//  - "mọi thay đổi đều phải được chủ trọ xác minh lại" là hệ quả tự nhiên: row
-//    mới luôn PENDING;
-//  - hoá đơn đã phát hành giữ snapshot riêng, nên lịch sử không bị diễn giải lại;
-//  - hàng đợi duyệt chỉ cần lọc `status = PENDING`.
-//
-// Partial unique index `room_occupancy_declarations_one_active_per_tenant`
-// (WHERE status IN ('PENDING','VERIFIED') AND superseded_at IS NULL) do script
-// DDL tạo — Prisma không quản lý được partial index.
-model RoomOccupancyDeclaration {
-  id              String                     @id @default(uuid())
-  roomId          String                     @map("room_id")
-  tenantId        String                     @map("tenant_id")
-  // Hợp đồng đang hiệu lực tại thời điểm khai (bằng chứng quan hệ thuê).
-  contractId      String?                    @map("contract_id")
-  occupants       Int
-  status          OccupancyDeclarationStatus @default(PENDING)
-  declaredById    String                     @map("declared_by_id")
-  declaredAt      DateTime                   @default(now()) @map("declared_at")
-  verifiedById    String?                    @map("verified_by_id")
-  verifiedAt      DateTime?                  @map("verified_at")
-  // Bắt buộc khi REJECTED — khách thuê phải biết vì sao.
-  rejectionReason String?                    @map("rejection_reason")
-  // Thời điểm bị khai báo mới hơn thay thế (NULL = còn hiệu lực).
-  supersededAt    DateTime?                  @map("superseded_at")
-  createdAt       DateTime                   @default(now()) @map("created_at")
-
-  room       Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  tenant     User      @relation("TenantOccupancyDeclarations", fields: [tenantId], references: [id], onDelete: Cascade)
-  declaredBy User      @relation("DeclaredOccupancyDeclarations", fields: [declaredById], references: [id], onDelete: Cascade)
-  verifiedBy User?     @relation("VerifiedOccupancyDeclarations", fields: [verifiedById], references: [id], onDelete: SetNull)
-  contract   Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  invoices   Invoice[]
-
-  @@index([roomId, tenantId, verifiedAt])
-  @@index([status, declaredAt])
-  @@map("room_occupancy_declarations")
-}
-
-// ==========================================
-// 8. CHAT REAL-TIME & BÁO CÁO VI PHẠM
-// ==========================================
-
-model Conversation {
-  id        String   @id @default(uuid())
-  // 🆕 Batch 5 — hội thoại có thể được NEO vào một công việc. Đây là ranh giới
-  // quyền cho cặp STAFF ↔ TENANT: khách thuê và thợ chỉ được nói chuyện khi cùng
-  // một công việc (tenant = chủ phiếu sự cố nguồn, staff = thợ được giao).
-  // NULL = hội thoại không gắn việc (các cặp role khác, không cần neo).
-  taskId    String?  @map("task_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  members  ConversationMember[]
-  messages Message[]
-  task     MaintenanceTask?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
-
-  @@index([taskId])
-  @@map("conversations")
-}
-
-model ConversationMember {
-  conversationId String @map("conversation_id")
-  userId         String @map("user_id")
-
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([conversationId, userId])
-  @@map("conversation_members")
-}
-
-model Message {
-  id              String      @id @default(uuid())
-  conversationId  String      @map("conversation_id")
-  senderId        String      @map("sender_id")
-  messageType     MessageType @default(TEXT) @map("message_type")
-  content         String
-  // 🆕 Batch 5 — idempotency của lần gửi: client sinh `clientMessageId`, retry
-  // (mất mạng, double-click, socket gửi lại sau reconnect) không tạo tin nhắn
-  // thứ hai. Unique theo (conversation_id, client_message_id); NULL được phép
-  // lặp nên tin nhắn cũ (không có id này) không bị ảnh hưởng.
-  clientMessageId String?     @map("client_message_id")
-  // 🆕 Batch 5 — tệp đính kèm PRIVATE. `attachment_ref` là `public_id` Cloudinary
-  // (`type: authenticated`), KHÔNG bao giờ là URL do client gửi. Client chỉ nhận
-  // đường dẫn có token qua `attachmentResolver` sau khi server kiểm tra lại tư
-  // cách thành viên hội thoại.
-  attachmentRef   String?     @map("attachment_ref")
-  attachmentMime  String?     @map("attachment_mime")
-  attachmentBytes Int?        @map("attachment_bytes")
-  attachmentName  String?     @map("attachment_name")
-  isRead          Boolean     @default(false) @map("is_read")
-  createdAt       DateTime    @default(now()) @map("created_at")
-
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender       User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
-
-  @@unique([conversationId, clientMessageId])
-  @@index([conversationId, createdAt])
-  @@map("messages")
-}
-
-model Report {
-  id           String          @id @default(uuid())
-  reporterId   String          @map("reporter_id")
-  targetType   String          @map("target_type") // POST / USER / ROOM / TASK
-  targetId     String          @map("target_id")
-  // 🆕 Batch 4 — phân loại + mô tả: một báo cáo phải nói rõ LOẠI vi phạm và
-  // gắn được với công việc cụ thể. `reason` giữ nguyên (mô tả chi tiết) để dữ
-  // liệu cũ không bị diễn giải lại.
-  category     DisputeCategory @default(OTHER)
-  taskId       String?         @map("task_id")
-  reason       String
-  // Giữ kiểu String (không chuyển sang enum) để không phải migrate dữ liệu cũ;
-  // tập giá trị hợp lệ được kiểm soát ở `report.validation.ts`.
-  status       String          @default("PENDING") // PENDING / UNDER_REVIEW / RESOLVED / REJECTED
-  resolution   String?
-  resolvedById String?         @map("resolved_by_id")
-  resolvedAt   DateTime?       @map("resolved_at")
-  createdAt    DateTime        @default(now()) @map("created_at")
-  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at")
-
-  reporter    User               @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  resolvedBy  User?              @relation("DisputeResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
-  task        MaintenanceTask?   @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  attachments ReportAttachment[]
-
-  @@index([status, createdAt])
-  @@index([reporterId, createdAt])
-  @@index([taskId])
-  @@map("reports")
-}
-
-// 🆕 Batch 4 — bằng chứng của báo cáo/tranh chấp, lưu PRIVATE như ảnh hiện trạng.
-model ReportAttachment {
-  id        String   @id @default(uuid())
-  reportId  String   @map("report_id")
-  fileRef   String   @map("file_ref") // Cloudinary public_id (type: authenticated)
-  mimeType  String   @map("mime_type")
-  byteSize  Int      @map("byte_size")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
-
-  @@index([reportId])
-  @@map("report_attachments")
-}
-
-// ==========================================
-// 9. THÔNG BÁO & ĐÁNH GIÁ  (🆕)
-// ==========================================
-
-model Notification {
-  id          String           @id @default(uuid())
-  userId      String           @map("user_id")
-  title       String
-  content     String
-  type        NotificationType
-  isRead      Boolean          @default(false) @map("is_read")
-  readAt      DateTime?        @map("read_at")
-  referenceId String?          @map("reference_id") // id của post/appointment/invoice/task...
-  // 🆕 Batch 6 — khoá chống trùng: cùng một sự kiện nghiệp vụ (ví dụ "đã giao
-  // việc X cho thợ Y") chỉ tạo đúng MỘT thông báo, kể cả khi handler chạy lại
-  // hoặc hai request song song cùng commit. NULL = không cần chống trùng.
-  dedupeKey   String?          @unique @map("dedupe_key")
-  createdAt   DateTime         @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, isRead])
-  @@index([userId, createdAt])
-  @@map("notifications")
-}
-
-model Review {
-  id         String           @id @default(uuid())
-  reviewerId String           @map("reviewer_id")
-  targetType ReviewTargetType @map("target_type")
-  targetId   String           @map("target_id")
-  rating     Int // 1-5
-  comment    String?
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
-
-  reviewer User @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
-
-  @@unique([reviewerId, targetType, targetId]) // Mỗi user chỉ review 1 lần cho 1 target
-  @@index([targetType, targetId])
-  @@map("reviews")
-}
-
-// ==========================================
-// 10. MARKETPLACE CÔNG VIỆC BẢO TRÌ (🆕 Batch 2)
-// ==========================================
-//
-// Luồng: chủ trọ đăng công việc (`maintenance_tasks`, status = OPEN) → thợ đã
-// duyệt KYC ứng tuyển (`maintenance_task_applications`, status = PENDING) →
-// chủ trọ chấp nhận ĐÚNG MỘT đơn (`task.status = ASSIGNED`,
-// `task.assigned_application_id` được chốt) và các đơn còn lại thành REJECTED.
-//
-// Không tái sử dụng `MaintenanceRequest` (phiếu sự cố do KHÁCH THUÊ gửi cho chủ
-// trọ): đó là kênh báo hỏng nội bộ của một hợp đồng thuê, có `tenant_id` bắt
-// buộc và không có khái niệm ứng tuyển/giao việc. Gộp hai thứ vào một bảng sẽ
-// khiến mọi truy vấn nội bộ phải lọc thêm loại bản ghi.
-
-model MaintenanceTask {
-  id                     String                @id @default(uuid())
-  landlordId             String                @map("landlord_id")
-  // Bắt buộc gắn với cơ sở: đây là ranh giới quyền sở hữu được kiểm tra ở
-  // server (`property.landlord_id`). `roomId` là tuỳ chọn (công việc có thể ở
-  // khu vực chung như mái, hành lang, sân).
-  propertyId             String                @map("property_id")
-  roomId                 String?               @map("room_id")
-  title                  String
-  description            String
-  category               ServiceCategory
-  // Địa chỉ/toạ độ của NƠI LÀM VIỆC (không phải địa chỉ thợ).
-  address                String
-  latitude               Float?
-  longitude              Float?
-  // Khoảng ngân sách dự kiến (VNĐ). NULL = "thương lượng".
-  budgetMin              Decimal?              @map("budget_min") @db.Decimal(12, 2)
-  budgetMax              Decimal?              @map("budget_max") @db.Decimal(12, 2)
-  urgency                MaintenancePriority   @default(MEDIUM)
-  // Khung thời gian mong muốn. NULL = linh hoạt.
-  preferredStartAt       DateTime?             @map("preferred_start_at")
-  preferredEndAt         DateTime?             @map("preferred_end_at")
-  additionalInstructions String?               @map("additional_instructions")
-  status                 MaintenanceTaskStatus @default(OPEN)
-  // Chốt việc giao: đúng một thợ và đúng một đơn.
-  // `assignedApplicationId` là UNIQUE ở DB nên hai đơn của cùng một công việc
-  // không thể cùng được chấp nhận, kể cả khi hai request chạy song song.
-  assignedStaffId        String?               @map("assigned_staff_id")
-  assignedApplicationId  String?               @unique @map("assigned_application_id")
-  assignedAt             DateTime?             @map("assigned_at")
-  // 🆕 Batch 3 — dấu vết THỰC THI & NGHIỆM THU.
-  //
-  // `startedAt`: thời điểm thợ bắt đầu (chỉ ghi MỘT lần; làm lại sau khi bị từ
-  // chối không đặt lại vì công việc chưa từng rời trạng thái đang làm).
-  // `completionSubmittedAt`: thời điểm của lần nộp GẦN NHẤT (giữ lại sau khi bị
-  // từ chối để chủ trọ/ thợ thấy mốc nộp trước đó — mốc của các lần trước nằm
-  // trong `audit_logs`).
-  // `completionNote`: ghi chú của thợ cho lần nộp gần nhất.
-  // `completionReviewedAt` + `completionReviewNote`: kết quả duyệt GẦN NHẤT.
-  // Chỉ chủ trọ sở hữu công việc duyệt được (quyền đã kiểm tra ở server) nên
-  // người duyệt luôn suy ra được từ `landlord_id`; không thêm cột
-  // `reviewed_by_id` trùng lặp.
-  // `completionAttempts`: số lần nộp (đơn điệu tăng) — chống nộp trùng và cho
-  // UI biết "đã làm lại lần thứ N" mà không phải đếm log.
-  startedAt              DateTime?             @map("started_at")
-  completionSubmittedAt  DateTime?             @map("completion_submitted_at")
-  completionNote         String?               @map("completion_note")
-  completionReviewedAt   DateTime?             @map("completion_reviewed_at")
-  completionReviewNote   String?               @map("completion_review_note")
-  completionAttempts     Int                   @default(0) @map("completion_attempts")
-  // 🆕 Batch 3 — GIÁ ĐÃ CHỐT. NULL = hai bên chưa thống nhất giá, và khi đó
-  // KHÔNG được bắt đầu công việc (server trả 409 `PRICE_NOT_AGREED`).
-  // Chỉ thay đổi bằng một đề xuất được bên còn lại CHẤP NHẬN (xem
-  // `maintenanceOffer.service.ts`) — không endpoint nào ghi trực tiếp cột này.
-  agreedAmount           Decimal?              @map("agreed_amount") @db.Decimal(12, 2)
-  agreedAt               DateTime?             @map("agreed_at")
-  // 🆕 Batch 3 — bộ đếm phiên bản thương lượng, tăng mỗi lần có quyết định giá
-  // (đề xuất mới / chấp nhận / từ chối / rút). Client gửi kèm `expectedVersion`
-  // khi chấp nhận/từ chối để một tab cũ không thể áp quyết định lên trạng thái
-  // thương lượng mới hơn.
-  negotiationVersion     Int                   @default(0) @map("negotiation_version")
-  // 🆕 Batch 2 (điều chỉnh luồng, Variant B) — BẮT BUỘC: mọi công việc marketplace
-  // phải bắt nguồn từ một báo cáo sự cố của khách thuê. Không còn đường tạo tự do
-  // (`POST /maintenance-tasks` đã bị gỡ) nên cột này NOT NULL ở mức DB.
-  //
-  // `onDelete: Cascade` (không phải `Restrict`): sự cố bị xoá theo tenant/phòng
-  // (cascade sẵn có từ Batch 1) thì công việc dẫn xuất cũng biến mất. `Restrict`
-  // sẽ làm hỏng các luồng xoá phòng/cơ sở/tài khoản hiện có với lỗi khoá ngoại.
-  // Lịch sử sự cố không bị sửa khi tạo công việc; chiều ngược lại mới là ràng buộc.
-  sourceIssueId          String                @map("source_issue_id")
-  createdAt              DateTime              @default(now()) @map("created_at")
-  updatedAt              DateTime              @updatedAt @map("updated_at")
-
-  landlord            User                         @relation("LandlordMaintenanceTasks", fields: [landlordId], references: [id], onDelete: Cascade)
-  assignedStaff       User?                        @relation("AssignedMaintenanceTasks", fields: [assignedStaffId], references: [id], onDelete: SetNull)
-  property            Property                     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  room                Room?                        @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  sourceIssue         MaintenanceRequest           @relation(fields: [sourceIssueId], references: [id], onDelete: Cascade)
-  skills              MaintenanceTaskSkill[]
-  images              MaintenanceTaskImage[]
-  applications        MaintenanceTaskApplication[]
-  assignedApplication MaintenanceTaskApplication?  @relation("AssignedApplication", fields: [assignedApplicationId], references: [id], onDelete: SetNull)
-  // 🆕 Batch 3 — lịch sử thương lượng giá (bất biến, chỉ đổi trạng thái).
-  offers              MaintenanceTaskOffer[]
-  // 🆕 Batch 4 — tranh chấp gắn với công việc; 🆕 Batch 5 — hội thoại theo việc.
-  reports             Report[]
-  conversations       Conversation[]
-
-  @@index([status, category]) // thợ lọc theo danh mục trong danh sách OPEN
-  @@index([status, urgency]) // sắp xếp theo độ khẩn cấp
-  @@index([landlordId, status]) // chủ trọ xem công việc của mình
-  @@index([assignedStaffId, status]) // 🆕 Batch 3: thợ xem "việc của tôi" theo trạng thái
-  @@index([sourceIssueId]) // chặn đăng trùng công việc từ cùng một sự cố
-  @@map("maintenance_tasks")
-}
-
-// 🆕 Kỹ năng YÊU CẦU của công việc — cùng hình dạng với `staff_skills` để so
-// khớp (staff_skills.category = maintenance_task_skills.category) bằng một câu
-// SQL, không phải parse text.
-model MaintenanceTaskSkill {
-  taskId    String          @map("task_id")
-  category  ServiceCategory
-  createdAt DateTime        @default(now()) @map("created_at")
-
-  task MaintenanceTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-
-  @@id([taskId, category])
-  @@index([category])
-  @@map("maintenance_task_skills")
-}
-
-// 🆕 Ảnh của công việc (URL Cloudinary đã upload qua `storage.service` — không
-// bao giờ lưu đường dẫn do client gửi).
-//
-// 🆕 Batch 3: `kind` phân biệt ảnh HIỆN TRẠNG (`TASK`, chủ trọ tải lúc đăng
-// việc) với ảnh BẰNG CHỨNG NGHIỆM THU (`COMPLETION`, thợ tải khi gửi hoàn
-// thành). Cùng bảng + cùng pipeline upload riêng tư, nên quyền xem vẫn do
-// `canViewTaskEvidence` quyết định và không có bảng ảnh thứ hai lệch quyền.
-model MaintenanceTaskImage {
-  id        String                   @id @default(uuid())
-  taskId    String                   @map("task_id")
-  imageUrl  String                   @map("image_url")
-  // Dữ liệu cũ (trước Batch 3) đều là ảnh hiện trạng.
-  kind      MaintenanceTaskImageKind @default(TASK)
-  createdAt DateTime                 @default(now()) @map("created_at")
-
-  task MaintenanceTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-
-  @@index([taskId, kind])
-  @@map("maintenance_task_images")
-}
-
-// 🆕 ĐƠN ỨNG TUYỂN của thợ.
-//
-// `@@unique([taskId, staffId])` là chốt chống trùng ở tầng DB: mỗi thợ chỉ có
-// một bản ghi cho một công việc. Ứng tuyển lại sau khi rút/bị từ chối sẽ dùng
-// lại chính bản ghi đó (đưa về PENDING) nên lịch sử không bị nhân bản và không
-// cần partial index (Prisma `db push` không quản lý được partial index).
-model MaintenanceTaskApplication {
-  id             String                       @id @default(uuid())
-  taskId         String                       @map("task_id")
-  staffId        String                       @map("staff_id")
-  message        String?
-  // 🆕 Batch 3 — giá thợ đề nghị khi ứng tuyển (NULL = "theo ngân sách / thương
-  // lượng sau"). Chủ trọ chấp nhận đơn = chấp nhận giá này, nên đây là một
-  // trong hai nguồn hợp lệ của `maintenance_tasks.agreed_amount`.
-  proposedAmount Decimal?                     @map("proposed_amount") @db.Decimal(12, 2)
-  status         MaintenanceApplicationStatus @default(PENDING)
-  reviewedAt     DateTime?                    @map("reviewed_at")
-  createdAt      DateTime                     @default(now()) @map("created_at")
-  updatedAt      DateTime                     @updatedAt @map("updated_at")
-
-  task         MaintenanceTask  @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  assignedTask MaintenanceTask? @relation("AssignedApplication")
-  staff        User             @relation("StaffTaskApplications", fields: [staffId], references: [id], onDelete: Cascade)
-
-  @@unique([taskId, staffId])
-  @@index([taskId, status])
-  @@index([staffId, status])
-  @@map("maintenance_task_applications")
-}
-
-// 🆕 Batch 3 — ĐỀ XUẤT GIÁ (bất biến).
-//
-// Vì sao là bảng riêng thay vì cột trên công việc: yêu cầu là "persist immutable
-// proposal history, actor, amount, timestamp". Một cột `last_offer` sẽ ghi đè
-// lịch sử và không thể trả lời "ai đã đề xuất bao nhiêu, khi nào, ai từ chối".
-//
-// Ràng buộc bất biến (được service bảo vệ, không chỉ ở tầng ứng dụng):
-// - `amount`, `proposedById`, `proposedByRole`, `createdAt`, `version` KHÔNG
-//   bao giờ được UPDATE.
-// - Chỉ `status` (+ `respondedById`/`respondedAt`/`responseNote`) chuyển từ
-//   PENDING sang đúng MỘT trạng thái kết thúc.
-// - `version` đơn điệu tăng trong một công việc; `@@unique([taskId, version])`
-//   khiến hai đề xuất đồng thời không thể trùng số thứ tự.
-model MaintenanceTaskOffer {
-  id             String                 @id @default(uuid())
-  taskId         String                 @map("task_id")
-  version        Int
-  proposedById   String                 @map("proposed_by_id")
-  proposedByRole MaintenanceOfferActor  @map("proposed_by_role")
-  amount         Decimal                @db.Decimal(12, 2)
-  note           String?
-  status         MaintenanceOfferStatus @default(PENDING)
-  respondedById  String?                @map("responded_by_id")
-  respondedAt    DateTime?              @map("responded_at")
-  responseNote   String?                @map("response_note")
-  createdAt      DateTime               @default(now()) @map("created_at")
-
-  task        MaintenanceTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  proposedBy  User            @relation("OfferProposer", fields: [proposedById], references: [id], onDelete: Cascade)
-  respondedBy User?           @relation("OfferResponder", fields: [respondedById], references: [id], onDelete: SetNull)
-
-  @@unique([taskId, version])
-  @@index([taskId, status])
-  @@map("maintenance_task_offers")
 }

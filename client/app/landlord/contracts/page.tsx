@@ -48,6 +48,10 @@ function addMonths(dateString: string, months: number) {
   return toDateInput(date);
 }
 
+function uniqueContractsById(items: Contract[]) {
+  return Array.from(new Map(items.map((item) => [item.id, item])).values());
+}
+
 export default function LandlordContractsPage() {
   const [contracts, setContracts] = React.useState<Contract[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -78,7 +82,7 @@ export default function LandlordContractsPage() {
   React.useEffect(() => {
     Promise.all([apiClient.contracts.getMyContracts(), apiClient.rentalRequests.getMine()])
       .then(([contractData, requestData]) => {
-        setContracts(contractData ?? []);
+        setContracts(uniqueContractsById(contractData ?? []));
         setRentalRequests((requestData ?? []).filter((request) => request.status === "APPROVED"));
       })
       .catch(() => {
@@ -117,7 +121,7 @@ export default function LandlordContractsPage() {
     }
     try {
       const created = await apiClient.contracts.create({ ...form, depositPaid: Number(form.depositPaid), monthlyRent: Number(form.monthlyRent), endDate: form.endDate || undefined });
-      setContracts((prev) => [created, ...prev]);
+      setContracts((prev) => uniqueContractsById([created, ...prev]));
       setRentalRequests((prev) => prev.filter((request) => request.roomId !== form.roomId || request.tenantId !== form.tenantId));
       setIsCreateOpen(false);
     } catch (error) {

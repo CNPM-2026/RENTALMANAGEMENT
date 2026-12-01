@@ -25,6 +25,7 @@ interface RentalRequest {
   roomImage: string;
   monthlyRent: number;
   depositAmount: number;
+  contractSigned: boolean;
   moveInDate: string;
   leaseTermMonths: number;
   occupantsCount: number;
@@ -46,6 +47,7 @@ export default function TenantRentalRequestsPage() {
     Promise.all([apiClient.rentalRequests.getMine("tenant"), apiClient.contracts.getMyContracts("tenant")]).then(([items, contracts]) => {
       setRequests((items as ApiRentalRequest[]).map((item) => {
         const contract = contracts.find((candidate) => candidate.roomId === item.roomId && candidate.tenantId === item.tenantId);
+        const contractSigned = Boolean(contract?.tenantSignedAt);
         return {
         id: item.id,
         contractId: contract?.id,
@@ -62,7 +64,8 @@ export default function TenantRentalRequestsPage() {
         landlordPhone: item.tenant?.phone ?? "",
         landlordId: item.landlordId,
         status: item.status === "CANCELLED" ? "REJECTED" : item.status,
-        currentStep: item.status === "SIGNED" ? 4 : item.status === "APPROVED" || item.status === "CONTRACT_READY" ? 3 : 1,
+        contractSigned,
+        currentStep: item.status === "SIGNED" || contractSigned ? 4 : item.status === "APPROVED" || item.status === "CONTRACT_READY" ? 3 : 1,
         createdAt: item.createdAt,
         };
       }));
@@ -183,6 +186,11 @@ export default function TenantRentalRequestsPage() {
                         CHỦ TRỌ ĐÃ CHẤP THUẬN
                       </Badge>
                     )}
+                    {req.status === "CONTRACT_READY" && (
+                      <Badge variant="warning" size="sm">
+                        HỢP ĐỒNG CHỜ BẠN KÝ
+                      </Badge>
+                    )}
                     {req.status === "SUBMITTED" && (
                       <Badge variant="warning" size="sm">
                         CHỜ DUYỆT HỒ SƠ
@@ -216,7 +224,7 @@ export default function TenantRentalRequestsPage() {
                 </div>
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#e2e7e1] pt-4">
-                {req.status === "APPROVED" && req.contractId && (
+                {(req.status === "APPROVED" || req.status === "CONTRACT_READY") && req.contractId && (
                   <Link href={`/tenant/contracts/${req.contractId}`}>
                     <Button
                       variant="primary"
@@ -224,12 +232,12 @@ export default function TenantRentalRequestsPage() {
                       className="font-bold shadow-md"
                       leftIcon={<FileCheck className="size-4" />}
                     >
-                      Xem & Ký hợp đồng điện tử
+                      {req.contractSigned ? "Xem hợp đồng điện tử" : "Xem & Ký hợp đồng điện tử"}
                     </Button>
                   </Link>
                 )}
 
-                {req.status === "APPROVED" && req.contractId && (
+                {(req.status === "APPROVED" || req.status === "CONTRACT_READY") && req.contractId && req.contractSigned && (
                   <Button
                     variant="outline"
                     size="md"
@@ -267,8 +275,8 @@ export default function TenantRentalRequestsPage() {
                 />
 
                 {stepsDef.map((s) => {
-                  const isDone = s.stepNum < req.currentStep;
-                  const isCurrent = s.stepNum === req.currentStep;
+                  const isDone = req.status === "SIGNED" || s.stepNum < req.currentStep;
+                  const isCurrent = req.status !== "SIGNED" && s.stepNum === req.currentStep;
                   return (
                     <div
                       key={s.stepNum}

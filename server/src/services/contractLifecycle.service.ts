@@ -394,6 +394,13 @@ export const contractLifecycleService = {
     if (request.status !== 'APPROVED') {
       throw new AppError('Chỉ có thể ký xác nhận sau khi Admin đã duyệt yêu cầu chấm dứt', 400);
     }
+    if (request.reviewNote?.startsWith('[Admin cưỡng chế hủy]:')) {
+      throw new AppError(
+        'Hợp đồng đã bị Admin cưỡng chế chấm dứt, không thể ký xác nhận thêm',
+        409,
+        'CONTRACT_FORCE_TERMINATED',
+      );
+    }
 
     const landlordId = request.contract.room.property.landlordId;
     const tenantId = request.contract.tenantId;

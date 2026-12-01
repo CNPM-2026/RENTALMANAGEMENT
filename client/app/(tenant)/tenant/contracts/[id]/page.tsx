@@ -74,7 +74,10 @@ function TenantContractDetailContent() {
         const found = items.find((item) => item.id === contractId);
         if (!found) throw new Error("Không tìm thấy hợp đồng.");
         setContract(found);
-        setIsSigned(found.status === "ACTIVE");
+        setIsSigned(Boolean(found.tenantSignedAt));
+        setSignatureTimestamp(
+          found.tenantSignedAt ? new Date(found.tenantSignedAt).toLocaleString("vi-VN") : null,
+        );
       })
       .catch((error) => setLoadError(error instanceof Error ? error.message : "Không tải được hợp đồng."));
   }, [contractId]);
@@ -88,7 +91,10 @@ function TenantContractDetailContent() {
         const found = items.find((item) => item.id === contractId);
         if (!found) return;
         setContract(found);
-        setIsSigned(found.status === "ACTIVE");
+        setIsSigned(Boolean(found.tenantSignedAt));
+        setSignatureTimestamp(
+          found.tenantSignedAt ? new Date(found.tenantSignedAt).toLocaleString("vi-VN") : null,
+        );
         setLoadError(null);
       })
       .catch((error) =>
@@ -96,17 +102,24 @@ function TenantContractDetailContent() {
       );
   }, [contractId]);
 
-  function handleSignContract() {
-    if (!contract) return;
+  async function handleSignContract() {
+    if (!contract || !isPrimaryTenant || cannotSign) return;
     setSigning(true);
-    apiClient.contracts.updateStatus(contract.id, { status: "ACTIVE" })
-      .then((updated) => {
-        setContract(updated);
-        setIsSigned(true);
-        setSignatureTimestamp(new Date().toLocaleString("vi-VN"));
-      })
-      .catch((error) => setLoadError(error instanceof Error ? error.message : "Không thể ký hợp đồng."))
-      .finally(() => setSigning(false));
+    setLoadError(null);
+    try {
+      const updated = await apiClient.contracts.sign(contract.id);
+      setContract(updated);
+      setIsSigned(Boolean(updated.tenantSignedAt));
+      setSignatureTimestamp(
+        updated.tenantSignedAt
+          ? new Date(updated.tenantSignedAt).toLocaleString("vi-VN")
+          : new Date().toLocaleString("vi-VN"),
+      );
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Không thể ký hợp đồng.");
+    } finally {
+      setSigning(false);
+    }
   }
 
   function handlePrint() {
@@ -366,7 +379,10 @@ function TenantContractDetailContent() {
         {/* -------------------------------------------------------------------
             RIGHT COLUMN: FORMAL LEGAL DOCUMENT SHEET (858px) (Figma Node 44:65178)
         -------------------------------------------------------------------- */}
-        <main className="lg:col-span-8 xl:col-span-9 bg-white p-8 sm:p-12 rounded-[16px] border border-[#e2e7e1] shadow-lg space-y-8 font-serif leading-relaxed text-[#203c37]">
+        <main
+          className="lg:col-span-8 xl:col-span-9 bg-white p-8 sm:p-12 rounded-[16px] border border-[#e2e7e1] shadow-lg space-y-8 leading-relaxed text-[#203c37]"
+          style={{ fontFamily: '"Times New Roman", Times, serif' }}
+        >
           {/* Document Legal Header */}
           <div className="text-center space-y-1">
             <p className="text-[13px] font-bold uppercase tracking-widest text-[#203c37]">
@@ -382,13 +398,13 @@ function TenantContractDetailContent() {
             <h2 className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-[#15594f]">
               HỢP ĐỒNG THUÊ PHÒNG TRỌ & CĂN HỘ
             </h2>
-            <p className="text-[12px] text-[#74817b] italic font-sans">
+            <p className="text-[12px] text-[#74817b] italic">
               Số: {contract?.id ?? "—"} • Lập ngày {contract ? new Date(contract.createdAt).toLocaleDateString("vi-VN") : "—"}
             </p>
           </div>
 
           {/* Parties Information */}
-          <section id="parties" className="space-y-4 pt-4 border-t border-[#e2e7e1] font-sans text-[13px]">
+          <section id="parties" className="space-y-4 pt-4 border-t border-[#e2e7e1] text-[13px]">
             <div className="space-y-1.5 p-4 rounded-[10px] bg-[#f7f6f2] border border-[#e2e7e1]">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-[#15594f] text-[14px]">
@@ -421,7 +437,7 @@ function TenantContractDetailContent() {
           </section>
 
           {/* Co-tenants / Roommates Section */}
-          <section id="co-tenants" className="space-y-3 pt-4 border-t border-[#e2e7e1] font-sans">
+          <section id="co-tenants" className="space-y-3 pt-4 border-t border-[#e2e7e1]">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-[15px] text-[#15594f] flex items-center gap-2">
                 <Users className="size-4 text-[#15594f]" /> DANH SÁCH THÀNH VIÊN Ở CÙNG PHÒNG ({contract?.coTenants?.length ?? 1})
@@ -511,7 +527,7 @@ function TenantContractDetailContent() {
           </section>
 
           {/* Terms Articles */}
-          <div className="space-y-6 font-sans text-[13.5px] leading-relaxed text-[#203c37]">
+          <div className="space-y-6 text-[13.5px] leading-relaxed text-[#203c37]">
             {/* Article 1 */}
             <section id="article1" className="space-y-2">
               <h3 className="font-bold text-[15px] text-[#15594f]">
@@ -660,7 +676,7 @@ function TenantContractDetailContent() {
           {/* ===================================================================
               DIGITAL SIGNATURES BLOCK (Figma Node 44:65210)
           ==================================================================== */}
-          <section id="signatures" className="pt-8 border-t-2 border-[#e2e7e1] font-sans">
+          <section id="signatures" className="pt-8 border-t-2 border-[#e2e7e1]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 text-center">
               {/* Landlord Signature */}
               <div className="space-y-3 p-4 rounded-[12px] bg-[#f7f6f2] border border-[#e2e7e1]">
@@ -676,7 +692,9 @@ function TenantContractDetailContent() {
                       Chủ trọ: {landlordName}
                     </p>
                     <p className="text-[9px] text-[#74817b]">
-                      Thời gian: {contractTimestamp}
+                      Thời gian: {contract?.landlordSignedAt
+                        ? new Date(contract.landlordSignedAt).toLocaleString("vi-VN")
+                        : contractTimestamp}
                     </p>
                   </div>
                 </div>
@@ -703,26 +721,26 @@ function TenantContractDetailContent() {
                         Thời gian: {signatureTimestamp ?? contractTimestamp}
                       </p>
                     </div>
-                  ) : (
+                  ) : isPrimaryTenant && !cannotSign ? (
                     <Button
-                      variant={cannotSign ? "outline" : "primary"}
+                      variant="primary"
                       size="sm"
-                      disabled={cannotSign}
-                      onClick={cannotSign ? undefined : handleSignContract}
+                      disabled={signing}
+                      onClick={handleSignContract}
                       loading={signing}
-                      className={`font-bold shadow-xs ${
-                        cannotSign
-                          ? "opacity-60 cursor-not-allowed bg-gray-100 text-gray-500 border-gray-300 pointer-events-none"
-                          : ""
-                      }`}
+                      className="font-bold shadow-xs"
                       leftIcon={<FileCheck className="size-4" />}
                     >
+                      Bấm để ký số điện tử
+                    </Button>
+                  ) : (
+                    <p className="text-[12px] text-[#74817b]">
                       {isTerminated
                         ? "Hợp đồng đã chấm dứt"
                         : isAdminObserver
                           ? "Chế độ chỉ xem"
-                          : "Bấm để ký số điện tử"}
-                    </Button>
+                          : "Người thuê chính cần ký hợp đồng"}
+                    </p>
                   )}
                 </div>
                 <p className="text-[14px] font-bold text-[#203c37]">

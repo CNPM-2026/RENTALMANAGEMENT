@@ -51,6 +51,14 @@ CREATE TABLE IF NOT EXISTS "contract_termination_requests" (
   CONSTRAINT "contract_termination_requests_pkey" PRIMARY KEY ("id")
 );
 
+ALTER TABLE "contracts"
+  ADD COLUMN IF NOT EXISTS "landlord_signed_at" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "tenant_signed_at" TIMESTAMP(3);
+
+ALTER TABLE "contract_termination_requests"
+  ADD COLUMN IF NOT EXISTS "landlord_signed_at" TIMESTAMP(3),
+  ADD COLUMN IF NOT EXISTS "tenant_signed_at" TIMESTAMP(3);
+
 CREATE INDEX IF NOT EXISTS "contract_termination_requests_contract_id_status_idx"
   ON "contract_termination_requests"("contract_id", "status");
 CREATE INDEX IF NOT EXISTS "contract_termination_requests_status_created_at_idx"

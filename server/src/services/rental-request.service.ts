@@ -61,7 +61,9 @@ export const rentalRequestService = {
       `Bạn nhận được yêu cầu thuê phòng ${request.room.roomNumber}.`,
       'RENTAL_REQUEST',
       request.id
-    );
+    ).catch((error: unknown) => {
+      console.error(`[rental-request] Could not notify landlord for request ${request.id}:`, error);
+    });
     return request;
   },
   getMine: (userId: string, role: string) => prisma.rentalRequest.findMany({
@@ -87,9 +89,12 @@ export const rentalRequestService = {
       }
       const contract = await prisma.contract.findFirst({
         where: { roomId: request.roomId, tenantId: request.tenantId, status: 'ACTIVE' },
-        select: { id: true },
+        select: { id: true, tenantSignedAt: true },
       });
       if (!contract) throw new AppError('Bạn cần có hợp đồng đang hiệu lực trước khi xác nhận bàn giao', 400);
+      if (!contract.tenantSignedAt) {
+        throw new AppError('Bạn cần ký hợp đồng trước khi xác nhận bàn giao', 400, 'TENANT_SIGNATURE_REQUIRED');
+      }
       return prisma.rentalRequest.update({ where: { id }, data: { status: 'SIGNED' } });
     }
     const allowed = isLandlord ? true : isTenant ? status === 'CANCELLED' : false;
