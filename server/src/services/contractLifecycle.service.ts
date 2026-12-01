@@ -494,6 +494,115 @@ export const contractLifecycleService = {
     return { ...updated, attachments: mintAttachments(updated.attachments, actor) };
   },
 
+  /**
+   * Admin cưỡng chế hủy hợp đồng ngay lập tức (bỏ qua bước chờ chữ ký đồng thuận 2 bên).
+   * Áp dụng được cho yêu cầu đang PENDING hoặc đã APPROVED nhưng chưa hoàn tất ký 2 bên.
+   */
+  forceTerminateRequest: async (
+    admin: { id: string; role: string },
+    requestId: string,
+    input: { reviewNote: string; refundAmount?: number | null },
+  ) => {
+    if (admin.role !== 'ADMIN') {
+      throw new AppError('Chỉ Quản trị viên mới có quyền cưỡng chế hủy hợp đồng', 403);
+    }
+    const cleanNote = input.reviewNote?.trim();
+    if (!cleanNote || cleanNote.length < 5) {
+      throw new AppError('Vui lòng nhập lý do cưỡng chế hủy hợp đồng (ít nhất 5 ký tự)', 400);
+    }
+
+    const request = await prisma.contractTerminationRequest.findUnique({
+      where: { id: requestId },
+      include: TERMINATION_INCLUDE,
+    });
+    if (!request) throw new AppError('Không tìm thấy yêu cầu chấm dứt', 404);
+    if (request.status === 'REJECTED') {
+      throw new AppError('Yêu cầu đã bị từ chối, không thể cưỡng chế hủy', 400);
+    }
+    if (request.contract.status === 'TERMINATED') {
+      throw new AppError('Hợp đồng này đã chấm dứt trước đó', 409);
+    }
+
+    const deposit = Number(request.contract.depositPaid);
+    const isLandlordFault = request.reason === 'LANDLORD_VIOLATION';
+    const refundAmount = isLandlordFault
+      ? deposit
+      : Number(input.refundAmount ?? request.depositRefundAmount ?? 0);
+
+    if (!Number.isFinite(refundAmount) || refundAmount < 0 || refundAmount > deposit) {
+      throw new AppError(`Mức hoàn cọc phải trong khoảng 0 - ${deposit}`, 400, 'REFUND_AMOUNT_INVALID');
+    }
+
+    const now = new Date();
+    const formattedNote = `[Admin cưỡng chế hủy]: ${cleanNote}`;
+
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.contractTerminationRequest.update({
+        where: { id: requestId },
+        data: {
+          status: 'APPROVED',
+          reviewNote: formattedNote,
+          reviewedById: admin.id,
+          reviewedAt: request.reviewedAt ?? now,
+          depositRefundRequired: refundAmount > 0,
+          depositRefundAmount: refundAmount,
+          refundStatus: refundAmount > 0 ? (request.refundStatus === 'PAID' ? 'PAID' : 'PENDING') : 'NOT_REQUIRED',
+        },
+      });
+
+      await tx.contract.updateMany({
+        where: { id: request.contractId, status: { in: ['PENDING', 'ACTIVE', 'EXPIRED', 'SUSPENDED'] } },
+        data: { status: 'TERMINATED' },
+      });
+
+      const activeOther = await tx.contract.findFirst({
+        where: { roomId: request.contract.roomId, id: { not: request.contractId }, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!activeOther) {
+        await tx.room.updateMany({
+          where: { id: request.contract.roomId, status: 'RENTED' },
+          data: { status: 'AVAILABLE' },
+        });
+        await tx.roomOccupancyDeclaration.updateMany({
+          where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
+          data: { status: 'SUPERSEDED', supersededAt: now },
+        });
+        const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        await tx.post.updateMany({
+          where: { roomId: request.contract.roomId, status: 'CLOSED' },
+          data: { status: 'APPROVED', updatedAt: now, expiredAt: futureExpiry },
+        });
+      }
+
+      return tx.contractTerminationRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        include: TERMINATION_INCLUDE,
+      });
+    });
+
+    await notifyParties(request.contract, admin.id, {
+      title: 'Admin đã cưỡng chế chấm dứt hợp đồng',
+      content: `Hợp đồng phòng ${request.contract.room.roomNumber} đã bị Admin cưỡng chế chấm dứt ngay lập tức. Lý do: ${cleanNote}. ${
+        refundAmount > 0
+          ? `Nghĩa vụ hoàn cọc: ${refundAmount.toLocaleString('vi-VN')} đ.`
+          : 'Không phát sinh nghĩa vụ hoàn cọc.'
+      }`,
+      referenceId: request.contract.id,
+      type: 'CONTRACT_TERMINATION',
+    });
+
+    await auditService.record({
+      userId: admin.id,
+      action: 'CONTRACT_FORCE_TERMINATED',
+      entityType: 'ContractTerminationRequest',
+      entityId: requestId,
+      metadata: { contractId: request.contract.id, refundAmount, reason: cleanNote },
+    }).catch(() => undefined);
+
+    return { ...result, attachments: mintAttachments(result.attachments, admin) };
+  },
+
   /** Chủ trọ xác nhận đã chuyển tiền cọc cho người thuê. */
   confirmDepositRefund: async (landlordId: string, requestId: string) => {
     const request = await prisma.contractTerminationRequest.findUnique({

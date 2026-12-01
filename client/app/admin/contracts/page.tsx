@@ -122,13 +122,48 @@ export default function AdminContractsPage() {
       });
       setSuccess(
         status === "APPROVED"
-          ? "Đã duyệt chấm dứt hợp đồng và trả phòng về trạng thái trống."
+          ? "Đã duyệt yêu cầu chấm dứt. Đang chờ chữ ký đồng thuận của cả hai bên để hợp đồng chấm dứt hoàn toàn."
           : "Đã từ chối yêu cầu chấm dứt hợp đồng.",
       );
       setNotes((prev) => ({ ...prev, [request.id]: "" }));
       await load(statusFilter);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không xử lý được yêu cầu chấm dứt.");
+      await load(statusFilter);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const forceTerminate = async (request: ContractTerminationRequest) => {
+    const note = (notes[request.id] ?? "").trim();
+    if (note.length < 5) {
+      setError("Vui lòng nhập lý do cưỡng chế hủy hợp đồng (ít nhất 5 ký tự).");
+      return;
+    }
+    const deposit = Number(request.contract?.depositPaid ?? 0);
+    const refundAmount =
+      request.reason === "LANDLORD_VIOLATION"
+        ? deposit
+        : Number(refunds[request.id] ?? request.depositRefundAmount ?? 0);
+    if (!Number.isFinite(refundAmount) || refundAmount < 0 || refundAmount > deposit) {
+      setError(`Mức hoàn cọc phải trong khoảng 0 - ${deposit}.`);
+      return;
+    }
+
+    setProcessingId(request.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      await apiClient.contracts.forceTerminateRequest(request.id, {
+        reviewNote: note,
+        refundAmount,
+      });
+      setSuccess("Admin đã cưỡng chế chấm dứt hợp đồng ngay lập tức và mở lại phòng/tin đăng.");
+      setNotes((prev) => ({ ...prev, [request.id]: "" }));
+      await load(statusFilter);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể cưỡng chế hủy hợp đồng.");
       await load(statusFilter);
     } finally {
       setProcessingId(null);
@@ -143,8 +178,8 @@ export default function AdminContractsPage() {
           Duyệt chấm dứt hợp đồng
         </h1>
         <p className="mt-0.5 text-[14px] text-[#74817b]">
-          Kiểm tra bằng chứng, quyết định chấm dứt và mức hoàn cọc. Hợp đồng chỉ chấm dứt sau khi
-          Admin duyệt.
+          Kiểm tra bằng chứng, quyết định chấm dứt và mức hoàn cọc. Sau khi Admin duyệt, cần chữ ký
+          đồng thuận của hai bên — hoặc Admin có thể cưỡng chế hủy ngay lập tức.
         </p>
       </div>
 
@@ -372,15 +407,77 @@ export default function AdminContractsPage() {
                       </Button>
                       <Button
                         type="button"
-                        variant="danger"
+                        variant="primary"
                         size="sm"
                         loading={busy}
                         onClick={() => void review(request, "APPROVED")}
                         leftIcon={<CheckCircle2 className="size-3.5" />}
                       >
-                        Duyệt chấm dứt
+                        Duyệt chấm dứt (Chờ 2 bên ký)
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        loading={busy}
+                        onClick={() => void forceTerminate(request)}
+                        leftIcon={<AlertTriangle className="size-3.5" />}
+                      >
+                        Cưỡng chế hủy hợp đồng
                       </Button>
                     </div>
+                  </div>
+                )}
+
+                {request.status === "APPROVED" && (
+                  <div className="space-y-3 border-t border-[#e2e7e1] pt-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+                      <div className={`px-3 py-2 rounded-[6px] border ${request.landlordSignedAt ? "bg-[#eaf2ed] border-[#b2d3c2] text-[#15594f]" : "bg-[#f7f6f2] border-[#e2e7e1] text-[#74817b]"}`}>
+                        <span className="font-semibold block">Bên A (Chủ trọ)</span>
+                        <span>
+                          {request.landlordSignedAt
+                            ? `Đã ký xác nhận (${formatDate(request.landlordSignedAt)})`
+                            : "Chưa ký xác nhận"}
+                        </span>
+                      </div>
+                      <div className={`px-3 py-2 rounded-[6px] border ${request.tenantSignedAt ? "bg-[#eaf2ed] border-[#b2d3c2] text-[#15594f]" : "bg-[#f7f6f2] border-[#e2e7e1] text-[#74817b]"}`}>
+                        <span className="font-semibold block">Bên B (Người thuê)</span>
+                        <span>
+                          {request.tenantSignedAt
+                            ? `Đã ký xác nhận (${formatDate(request.tenantSignedAt)})`
+                            : "Chưa ký xác nhận"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {contract?.status !== "TERMINATED" && (
+                      <div className="space-y-2 rounded-[8px] border border-[#efc6bb] bg-[#fbeae6]/50 p-3">
+                        <p className="text-[12px] font-semibold text-[#a4422c]">
+                          Hợp đồng đang chờ 2 bên ký đồng thuận. Nếu một bên không hợp tác, Admin có thể cưỡng chế hủy:
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={notes[request.id] ?? ""}
+                            onChange={(event) =>
+                              setNotes((prev) => ({ ...prev, [request.id]: event.target.value }))
+                            }
+                            placeholder="Nhập lý do Admin cưỡng chế hủy (ít nhất 5 ký tự)..."
+                            className="flex-1 rounded-[8px] border border-[#e2e7e1] bg-white px-3 py-2 text-[13px] outline-none focus:border-[#a4422c]"
+                          />
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            loading={busy}
+                            onClick={() => void forceTerminate(request)}
+                            leftIcon={<AlertTriangle className="size-3.5" />}
+                          >
+                            Cưỡng chế hủy hợp đồng
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

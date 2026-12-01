@@ -153,6 +153,23 @@ export const contractController = {
     }
   },
 
+  forceTerminateRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const result = await contractLifecycleService.forceTerminateRequest(
+        lifecycleActor(req),
+        String(req.params.requestId),
+        req.body,
+      );
+      return res.status(200).json({
+        success: true,
+        message: 'Admin đã cưỡng chế chấm dứt hợp đồng thành công',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   createRenewalRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const result = await contractLifecycleService.createRenewalRequest(

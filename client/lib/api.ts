@@ -593,6 +593,14 @@ export const apiClient = {
       apiClient.patch<ContractTerminationRequest>(
         `/contracts/termination-requests/${requestId}/sign`,
       ),
+    forceTerminateRequest: (
+      requestId: string,
+      payload: { reviewNote: string; refundAmount?: number },
+    ) =>
+      apiClient.patch<ContractTerminationRequest>(
+        `/contracts/termination-requests/${requestId}/force-terminate`,
+        payload,
+      ),
 
     /** Đề xuất ký tiếp; bên còn lại dùng `respondRenewalRequest`. */
     createRenewalRequest: (id: string, payload: CreateContractRenewalPayload) =>
