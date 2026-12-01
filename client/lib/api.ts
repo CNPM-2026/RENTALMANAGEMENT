@@ -589,6 +589,10 @@ export const apiClient = {
       apiClient.patch<ContractTerminationRequest>(
         `/contracts/termination-requests/${requestId}/refund-paid`,
       ),
+    signTerminationRequest: (requestId: string) =>
+      apiClient.patch<ContractTerminationRequest>(
+        `/contracts/termination-requests/${requestId}/sign`,
+      ),
 
     /** Đề xuất ký tiếp; bên còn lại dùng `respondRenewalRequest`. */
     createRenewalRequest: (id: string, payload: CreateContractRenewalPayload) =>

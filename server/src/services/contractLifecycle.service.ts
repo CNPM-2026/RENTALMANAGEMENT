@@ -346,45 +346,6 @@ export const contractLifecycleService = {
         throw new AppError('Yêu cầu này đã được xử lý bởi Admin khác', 409, 'TERMINATION_ALREADY_REVIEWED');
       }
 
-      if (input.status === 'APPROVED') {
-        const terminated = await tx.contract.updateMany({
-          where: { id: request.contractId, status: { in: ['ACTIVE', 'EXPIRED'] } },
-          data: { status: 'TERMINATED' },
-        });
-        if (terminated.count !== 1) {
-          throw new AppError('Hợp đồng không còn ở trạng thái có thể chấm dứt', 409);
-        }
-        const activeOther = await tx.contract.findFirst({
-          where: { roomId: request.contract.roomId, id: { not: request.contractId }, status: 'ACTIVE' },
-          select: { id: true },
-        });
-        if (!activeOther) {
-          await tx.room.updateMany({
-            where: { id: request.contract.roomId, status: 'RENTED' },
-            data: { status: 'AVAILABLE' },
-          });
-          await tx.roomOccupancyDeclaration.updateMany({
-            where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
-            data: { status: 'SUPERSEDED', supersededAt: new Date() },
-          });
-          // Mở lại tin đăng của phòng khi hợp đồng kết thúc/chấm dứt:
-          // Cập nhật updatedAt = thời điểm hủy/kết thúc hợp đồng và gia hạn expiredAt để hiển thị công khai cho mọi người
-          const now = new Date();
-          const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-          await tx.post.updateMany({
-            where: {
-              roomId: request.contract.roomId,
-              status: 'CLOSED',
-            },
-            data: {
-              status: 'APPROVED',
-              updatedAt: now,
-              expiredAt: futureExpiry,
-            },
-          });
-        }
-      }
-
       return tx.contractTerminationRequest.findUniqueOrThrow({
         where: { id: requestId },
         include: TERMINATION_INCLUDE,
@@ -392,13 +353,13 @@ export const contractLifecycleService = {
     });
 
     await notifyParties(request.contract, admin.id, {
-      title: input.status === 'APPROVED' ? 'Yêu cầu chấm dứt đã được duyệt' : 'Yêu cầu chấm dứt bị từ chối',
+      title: input.status === 'APPROVED' ? 'Admin đã duyệt yêu cầu chấm dứt' : 'Yêu cầu chấm dứt bị từ chối',
       content:
         input.status === 'APPROVED'
-          ? `Hợp đồng phòng ${request.contract.room.roomNumber} đã chấm dứt. ${
+          ? `Yêu cầu chấm dứt hợp đồng phòng ${request.contract.room.roomNumber} đã được Admin chấp thuận. Cả hai bên (Chủ trọ và Người thuê) cần ký xác nhận đồng thuận để hợp đồng chính thức chấm dứt hoàn toàn. ${
               refundAmount > 0
-                ? `Chủ trọ phải hoàn ${refundAmount.toLocaleString('vi-VN')} đ tiền cọc cho người thuê.`
-                : 'Không phát sinh nghĩa vụ hoàn cọc theo quyết định của Admin.'
+                ? `Mức hoàn cọc được duyệt: ${refundAmount.toLocaleString('vi-VN')} đ.`
+                : 'Không phát sinh nghĩa vụ hoàn cọc.'
             }`
           : `Yêu cầu chấm dứt hợp đồng phòng ${request.contract.room.roomNumber} bị từ chối. Lý do: ${input.reviewNote}`,
       referenceId: request.contract.id,
@@ -414,6 +375,123 @@ export const contractLifecycleService = {
     }).catch(() => undefined);
 
     return { ...result, attachments: mintAttachments(result.attachments, admin) };
+  },
+
+  /**
+   * Ký xác nhận đồng thuận chấm dứt hợp đồng sau khi Admin đã duyệt.
+   * Phải có chữ ký của cả Chủ trọ và Người thuê thì hợp đồng mới chấm dứt hoàn toàn.
+   */
+  signTerminationAgreement: async (
+    actor: { id: string; role: string },
+    requestId: string,
+  ) => {
+    const request = await prisma.contractTerminationRequest.findUnique({
+      where: { id: requestId },
+      include: TERMINATION_INCLUDE,
+    });
+    if (!request) throw new AppError('Không tìm thấy yêu cầu chấm dứt', 404);
+    if (request.status !== 'APPROVED') {
+      throw new AppError('Chỉ có thể ký xác nhận sau khi Admin đã duyệt yêu cầu chấm dứt', 400);
+    }
+
+    const landlordId = request.contract.room.property.landlordId;
+    const tenantId = request.contract.tenantId;
+    const isLandlord = actor.id === landlordId;
+    const isTenant = actor.id === tenantId;
+
+    if (!isLandlord && !isTenant) {
+      throw new AppError('Chỉ Chủ trọ hoặc Người thuê chính của hợp đồng mới có quyền ký đồng thuận chấm dứt', 403);
+    }
+
+    if (isLandlord && request.landlordSignedAt) {
+      throw new AppError('Chủ trọ đã ký xác nhận đồng thuận chấm dứt rồi', 409);
+    }
+    if (isTenant && request.tenantSignedAt) {
+      throw new AppError('Người thuê đã ký xác nhận đồng thuận chấm dứt rồi', 409);
+    }
+
+    const now = new Date();
+    const { updated, completed } = await prisma.$transaction(async (tx) => {
+      const signed = await tx.contractTerminationRequest.update({
+        where: { id: requestId },
+        data: {
+          ...(isLandlord ? { landlordSignedAt: now } : {}),
+          ...(isTenant ? { tenantSignedAt: now } : {}),
+        },
+        include: TERMINATION_INCLUDE,
+      });
+
+      const bothSigned = Boolean(signed.landlordSignedAt && signed.tenantSignedAt);
+      if (bothSigned && signed.contract.status !== 'TERMINATED') {
+        await tx.contract.updateMany({
+          where: { id: signed.contractId, status: { in: ['PENDING', 'ACTIVE', 'EXPIRED', 'SUSPENDED'] } },
+          data: { status: 'TERMINATED' },
+        });
+
+        const activeOther = await tx.contract.findFirst({
+          where: { roomId: signed.contract.roomId, id: { not: signed.contractId }, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (!activeOther) {
+          await tx.room.updateMany({
+            where: { id: signed.contract.roomId, status: 'RENTED' },
+            data: { status: 'AVAILABLE' },
+          });
+          await tx.roomOccupancyDeclaration.updateMany({
+            where: { roomId: signed.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
+            data: { status: 'SUPERSEDED', supersededAt: now },
+          });
+          const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+          await tx.post.updateMany({
+            where: {
+              roomId: signed.contract.roomId,
+              status: 'CLOSED',
+            },
+            data: {
+              status: 'APPROVED',
+              updatedAt: now,
+              expiredAt: futureExpiry,
+            },
+          });
+        }
+      }
+
+      const fresh = await tx.contractTerminationRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        include: TERMINATION_INCLUDE,
+      });
+      return { updated: fresh, completed: bothSigned };
+    });
+
+    if (completed) {
+      await notifyParties(request.contract, actor.id, {
+        title: 'Hợp đồng đã chấm dứt hoàn toàn',
+        content: `Cả Chủ trọ và Người thuê đã ký xác nhận đồng thuận chấm dứt hợp đồng phòng ${request.contract.room.roomNumber}. Hợp đồng đã chính thức chấm dứt hoàn toàn.`,
+        referenceId: request.contract.id,
+        type: 'CONTRACT_TERMINATION',
+      });
+      await auditService.record({
+        userId: actor.id,
+        action: 'CONTRACT_TERMINATION_COMPLETED',
+        entityType: 'ContractTerminationRequest',
+        entityId: requestId,
+        metadata: { contractId: request.contract.id },
+      }).catch(() => undefined);
+    } else {
+      const otherPartyId = isLandlord ? tenantId : landlordId;
+      await notificationService.notifyUsers(
+        [otherPartyId],
+        {
+          title: 'Bên còn lại đã ký đồng thuận chấm dứt hợp đồng',
+          content: `${isLandlord ? 'Chủ trọ' : 'Người thuê'} đã ký xác nhận chấm dứt hợp đồng phòng ${request.contract.room.roomNumber}. Vui lòng vào ký đồng thuận để hoàn tất chấm dứt hợp đồng.`,
+          type: 'CONTRACT_TERMINATION',
+          referenceId: request.contract.id,
+        },
+        (recipientId) => `termination-sign:${requestId}:${actor.id}:${recipientId}`,
+      ).catch(() => undefined);
+    }
+
+    return { ...updated, attachments: mintAttachments(updated.attachments, actor) };
   },
 
   /** Chủ trọ xác nhận đã chuyển tiền cọc cho người thuê. */

@@ -61,7 +61,9 @@ function TenantContractDetailContent() {
         contract.status === "EXPIRED" ||
         contract.status === "SUSPENDED" ||
         contract.terminationRequests?.some(
-          (r) => r.status === "PENDING" || r.status === "APPROVED"
+          (r) =>
+            r.status === "PENDING" ||
+            (r.status === "APPROVED" && Boolean(r.landlordSignedAt && r.tenantSignedAt))
         ))
   );
   const cannotSign = isTerminated || isAdminObserver;
@@ -144,7 +146,15 @@ function TenantContractDetailContent() {
             <h1 className="text-2xl font-bold text-[#203c37] tracking-tight">
               Hợp đồng thuê phòng điện tử
             </h1>
-            {contract?.status === "SUSPENDED" ? (
+            {contract?.status === "TERMINATED" || (contract?.status as string) === "CANCELLED" ? (
+              <Badge variant="error" size="md">
+                ĐÃ CHẤM DỨT
+              </Badge>
+            ) : contract?.status === "EXPIRED" ? (
+              <Badge variant="warning" size="md">
+                ĐÃ HẾT HẠN
+              </Badge>
+            ) : contract?.status === "SUSPENDED" ? (
               <Badge variant="error" size="md">
                 TẠM ĐÌNH CHỈ (CHỜ KHÁNG CÁO)
               </Badge>
@@ -241,7 +251,7 @@ function TenantContractDetailContent() {
         <ContractLifecyclePanel
           contract={contract}
           role="TENANT"
-          currentUserId={contract.tenantId}
+          currentUserId={currentUser?.id ?? ""}
           onChanged={reloadContract}
         />
       )}

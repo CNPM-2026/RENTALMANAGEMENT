@@ -447,6 +447,8 @@ export interface ContractTerminationRequest {
   reviewedById?: string | null;
   reviewedAt?: string | null;
   reviewNote?: string | null;
+  landlordSignedAt?: string | null;
+  tenantSignedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   attachments: ContractTerminationAttachment[];

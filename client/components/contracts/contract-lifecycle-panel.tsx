@@ -238,6 +238,25 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     }
   };
 
+  const signTermination = async (request: ContractTerminationRequest) => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const updated = await apiClient.contracts.signTerminationRequest(request.id);
+      const completed = Boolean(updated.landlordSignedAt && updated.tenantSignedAt);
+      setSuccess(
+        completed
+          ? "Cả hai bên đã ký đồng thuận. Hợp đồng đã chính thức chấm dứt hoàn toàn."
+          : "Đã ghi nhận chữ ký đồng thuận chấm dứt của bạn. Đang chờ bên còn lại ký xác nhận."
+      );
+      notifyChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể ký xác nhận chấm dứt hợp đồng.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const reasons = role === "LANDLORD" ? LANDLORD_REASONS : TENANT_REASONS;
   const refundAmount = Number(latestTermination?.depositRefundAmount ?? 0);
 
@@ -317,22 +336,82 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
               </div>
             )}
             {latestTermination.status === "APPROVED" && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e7e1] pt-2 text-[12px] text-[#203c37]">
-                <span>
-                  Hoàn cọc: <strong>{formatCurrency(refundAmount, { showUnit: false })} đ</strong> •{" "}
-                  {DEPOSIT_REFUND_STATUS_LABELS[latestTermination.refundStatus]}
-                </span>
-                {role === "LANDLORD" && latestTermination.refundStatus === "PENDING" && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="primary"
-                    loading={isSubmitting}
-                    onClick={() => void confirmRefund(latestTermination)}
-                  >
-                    Xác nhận đã hoàn cọc
-                  </Button>
-                )}
+              <div className="space-y-3 border-t border-[#e2e7e1] pt-3 text-[12px] text-[#203c37]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>
+                    Hoàn cọc: <strong>{formatCurrency(refundAmount, { showUnit: false })} đ</strong> •{" "}
+                    {DEPOSIT_REFUND_STATUS_LABELS[latestTermination.refundStatus]}
+                  </span>
+                  {role === "LANDLORD" && latestTermination.refundStatus === "PENDING" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      loading={isSubmitting}
+                      onClick={() => void confirmRefund(latestTermination)}
+                    >
+                      Xác nhận đã hoàn cọc
+                    </Button>
+                  )}
+                </div>
+
+                {/* Tiến trình ký xác nhận đồng thuận của cả 2 bên */}
+                <div className="rounded-[8px] border border-[#d2e4d7] bg-white p-3 space-y-2">
+                  <p className="font-semibold text-[#15594f] text-[12px]">
+                    Chữ ký đồng thuận chấm dứt hợp đồng (Bắt buộc cả 2 bên)
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px]">
+                    <div className={`px-3 py-2 rounded-[6px] border ${latestTermination.landlordSignedAt ? "bg-[#eaf2ed] border-[#b2d3c2] text-[#15594f]" : "bg-[#f7f6f2] border-[#e2e7e1] text-[#74817b]"}`}>
+                      <span className="font-semibold block">Bên A (Chủ trọ)</span>
+                      <span>
+                        {latestTermination.landlordSignedAt
+                          ? `Đã ký xác nhận (${formatDate(latestTermination.landlordSignedAt)})`
+                          : "Chờ chủ trọ ký xác nhận"}
+                      </span>
+                    </div>
+                    <div className={`px-3 py-2 rounded-[6px] border ${latestTermination.tenantSignedAt ? "bg-[#eaf2ed] border-[#b2d3c2] text-[#15594f]" : "bg-[#f7f6f2] border-[#e2e7e1] text-[#74817b]"}`}>
+                      <span className="font-semibold block">Bên B (Người thuê)</span>
+                      <span>
+                        {latestTermination.tenantSignedAt
+                          ? `Đã ký xác nhận (${formatDate(latestTermination.tenantSignedAt)})`
+                          : "Chờ người thuê ký xác nhận"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {latestTermination.landlordSignedAt && latestTermination.tenantSignedAt ? (
+                    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#15594f] pt-1">
+                      <CheckCircle2 className="size-4 shrink-0" />
+                      Cả hai bên đã ký đồng thuận — Hợp đồng đã chấm dứt hoàn toàn.
+                    </p>
+                  ) : (
+                    (() => {
+                      const canCurrentPartySign =
+                        (role === "LANDLORD" && !latestTermination.landlordSignedAt) ||
+                        (role === "TENANT" &&
+                          currentUserId === contract.tenantId &&
+                          !latestTermination.tenantSignedAt);
+
+                      return canCurrentPartySign ? (
+                        <div className="pt-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            loading={isSubmitting}
+                            onClick={() => void signTermination(latestTermination)}
+                          >
+                            Ký đồng thuận chấm dứt hợp đồng
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-[#74817b] italic pt-1">
+                          Đang chờ bên còn lại ký xác nhận để hợp đồng chính thức chấm dứt hoàn toàn.
+                        </p>
+                      );
+                    })()
+                  )}
+                </div>
               </div>
             )}
           </div>

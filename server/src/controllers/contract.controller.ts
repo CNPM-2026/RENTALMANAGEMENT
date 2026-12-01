@@ -137,6 +137,22 @@ export const contractController = {
     }
   },
 
+  signTerminationRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const result = await contractLifecycleService.signTerminationAgreement(
+        lifecycleActor(req),
+        String(req.params.requestId),
+      );
+      return res.status(200).json({
+        success: true,
+        message: 'Đã ký xác nhận đồng thuận chấm dứt hợp đồng',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   createRenewalRequest: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const result = await contractLifecycleService.createRenewalRequest(
