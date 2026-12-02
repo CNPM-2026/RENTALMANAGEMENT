@@ -164,7 +164,39 @@ export const appointmentService = {
       include: {
         tenant: { select: { fullName: true, phone: true } },
         landlord: { select: { fullName: true, phone: true } },
-        room: { select: { roomNumber: true } }
+        room: {
+          select: {
+            roomNumber: true,
+            property: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                images: {
+                  select: { id: true, propertyId: true, imageUrl: true, isPrimary: true },
+                },
+              },
+            },
+          },
+        },
+        post: {
+          select: {
+            title: true,
+            property: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                images: {
+                  select: { id: true, propertyId: true, imageUrl: true, isPrimary: true },
+                },
+              },
+            },
+            images: {
+              select: { id: true, postId: true, imageUrl: true, isPrimary: true },
+            },
+          },
+        },
       },
       orderBy: { appointmentTime: 'asc' }
     });

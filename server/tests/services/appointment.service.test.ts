@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   postFindUnique: vi.fn(),
   roomFindUnique: vi.fn(),
   appointmentCreate: vi.fn(),
+  appointmentFindMany: vi.fn(),
   notify: vi.fn(),
 }));
 
@@ -19,7 +20,10 @@ vi.mock('../../src/config/db', () => ({
   default: {
     post: { findUnique: mocks.postFindUnique },
     room: { findUnique: mocks.roomFindUnique },
-    appointment: { create: mocks.appointmentCreate },
+    appointment: {
+      create: mocks.appointmentCreate,
+      findMany: mocks.appointmentFindMany,
+    },
   },
 }));
 
@@ -52,6 +56,7 @@ beforeEach(() => {
     property: { landlordId: 'landlord-1' },
   });
   mocks.appointmentCreate.mockResolvedValue({ id: 'appointment-1', status: 'PENDING' });
+  mocks.appointmentFindMany.mockResolvedValue([]);
   mocks.notify.mockResolvedValue({ id: 'notification-1' });
 });
 
@@ -138,5 +143,23 @@ describe('appointmentService.createAppointment — phòng đã thuê', () => {
       'APPOINTMENT',
       'appointment-1',
     );
+  });
+});
+
+describe('appointmentService.getMyAppointments', () => {
+  it('loads property addresses for room- and post-based appointments', async () => {
+    await appointmentService.getMyAppointments('tenant-1', 'TENANT');
+
+    const query = mocks.appointmentFindMany.mock.calls[0][0];
+    expect(query.include.room.select.property.select).toMatchObject({
+      name: true,
+      address: true,
+      images: expect.any(Object),
+    });
+    expect(query.include.post.select.property.select).toMatchObject({
+      name: true,
+      address: true,
+      images: expect.any(Object),
+    });
   });
 });

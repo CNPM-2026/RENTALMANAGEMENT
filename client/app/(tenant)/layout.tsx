@@ -8,6 +8,7 @@ import { PortalSidebar } from "@/components/tenant/portal-sidebar";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { AUTH_CHANGE_EVENT, getCurrentUser, logout } from "@/lib/auth";
+import { ResponsivePortalProvider } from "@/components/ui/responsive-portal-navigation";
 
 function TenantLayoutContent({
   children,
@@ -75,6 +76,7 @@ function TenantLayoutContent({
       <PublicNavbar
         currentUser={currentUser}
         onLogout={() => setLogoutModalOpen(true)}
+        isPortalRoute={isPortalRoute}
       />
 
       {/* 2. Main Body Shell */}
@@ -85,7 +87,7 @@ function TenantLayoutContent({
           <PortalSidebar onLogout={() => setLogoutModalOpen(true)} />
 
           {/* Portal Workspace Content Area */}
-          <main className="flex-1 min-w-0 p-6 lg:p-8 bg-[#f7f6f2] overflow-y-auto">
+          <main className="flex-1 min-w-0 p-3 sm:p-4 md:p-6 lg:p-8 bg-[#f7f6f2] overflow-y-auto">
             {children}
           </main>
         </div>
@@ -139,7 +141,9 @@ export default function TenantLayout({
 }) {
   return (
     <React.Suspense fallback={<div className="min-h-screen bg-[#f7f6f2]">{children}</div>}>
-      <TenantLayoutContent>{children}</TenantLayoutContent>
+      <ResponsivePortalProvider>
+        <TenantLayoutContent>{children}</TenantLayoutContent>
+      </ResponsivePortalProvider>
     </React.Suspense>
   );
 }

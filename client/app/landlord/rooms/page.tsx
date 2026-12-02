@@ -164,7 +164,7 @@ function LandlordRoomsContent() {
 
       {/* Property Selector & Filters */}
       <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-[10px] border border-[#e2e7e1] shadow-xs">
-        <div className="min-w-[200px]">
+        <div className="w-full min-w-0 sm:w-auto sm:min-w-[200px]">
           <select
             value={selectedPropertyId}
             onChange={(e) => setSelectedPropertyId(e.target.value)}
@@ -178,7 +178,7 @@ function LandlordRoomsContent() {
           </select>
         </div>
 
-        <div className="flex-1 flex items-center gap-2 px-3 py-1.5 bg-[#f7f6f2] rounded-[7px] border border-[#e2e7e1] min-w-[180px]">
+        <div className="flex w-full min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-[#e2e7e1] bg-[#f7f6f2] px-3 py-1.5 sm:w-auto sm:min-w-[180px]">
           <Search className="size-3.5 text-[#74817b]" />
           <input
             type="text"
@@ -189,7 +189,7 @@ function LandlordRoomsContent() {
           />
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {["ALL", "AVAILABLE", "RENTED", "MAINTENANCE"].map((st) => (
             <button
               key={st}

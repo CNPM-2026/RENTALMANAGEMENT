@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNotifications } from "@/hooks/use-notifications";
+import { ResponsiveSidebar } from "@/components/ui/responsive-portal-navigation";
 
 /**
  * Sidebar của KHÔNG GIAN THỢ (role = STAFF).
@@ -50,7 +51,10 @@ export function StaffSidebar() {
   ];
 
   return (
-    <aside className="w-[224px] shrink-0 min-h-screen bg-white border-r border-[#e2e7e1] flex flex-col justify-between py-6 px-3">
+    <ResponsiveSidebar
+      title="Không gian thợ"
+      className="w-[224px] shrink-0 min-h-screen bg-white border-r border-[#e2e7e1] flex-col justify-between py-6 px-3"
+    >
       <div className="space-y-4">
         {/* Brand Block */}
         <div className="px-2 pb-1">
@@ -143,6 +147,6 @@ export function StaffSidebar() {
           </Link>
         </div>
       </div>
-    </aside>
+    </ResponsiveSidebar>
   );
 }

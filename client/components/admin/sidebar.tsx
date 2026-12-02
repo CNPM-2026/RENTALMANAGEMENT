@@ -31,6 +31,7 @@ import {
   Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ResponsiveSidebar } from "@/components/ui/responsive-portal-navigation";
 
 export function AdminSidebar() {
   const pathname = usePathname();
@@ -93,7 +94,10 @@ export function AdminSidebar() {
   ];
 
   return (
-    <aside className="w-[224px] shrink-0 min-h-screen bg-white border-r border-[#e2e7e1] flex flex-col justify-between py-6 px-3">
+    <ResponsiveSidebar
+      title="Không gian quản trị"
+      className="w-[224px] shrink-0 min-h-screen bg-white border-r border-[#e2e7e1] flex-col justify-between py-6 px-3"
+    >
       <div className="space-y-4">
         {/* Brand Block */}
         <div className="px-2 pb-1">
@@ -178,6 +182,6 @@ export function AdminSidebar() {
           </div>
         </div>
       </div>
-    </aside>
+    </ResponsiveSidebar>
   );
 }
