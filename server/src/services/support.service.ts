@@ -45,7 +45,10 @@ export const supportService = {
   getById: async (userId: string, id: string, isAdmin = false) => {
     const ticket = await prisma.supportTicket.findUnique({
       where: { id },
-      include: { user: { select: { id: true, fullName: true, email: true } }, room: true },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true } },
+        room: true,
+      },
     });
     if (!ticket) throw new AppError('Không tìm thấy phiếu hỗ trợ', 404);
     if (!isAdmin && ticket.userId !== userId) throw new AppError('Bạn không có quyền xem phiếu này', 403);

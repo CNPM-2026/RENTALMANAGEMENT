@@ -16,14 +16,15 @@
  *  - Idempotent: mọi lệnh UPDATE đều kèm điều kiện trạng thái ⇒ chạy lại là no-op.
  *  - KHÔNG xoá bản ghi, KHÔNG sửa hợp đồng/hoá đơn; chỉ đồng bộ `rooms.status`
  *    và chuyển nhu cầu còn mở sang `CANCELLED`.
- *  - Không gửi thông báo: đây là bản vá dữ liệu DEV; luồng runtime mới là nơi
- *    phát thông báo cho tenant.
+ *  - Gửi thông báo cho các tenant bị ảnh hưởng SAU khi transaction đã commit.
  */
 
 require('dotenv').config({ path: '.env' });
+require('ts-node/register/transpile-only');
 
 const { PrismaClient } = require('@prisma/client');
 const { assertDeploymentTarget } = require('./lib/target-guard');
+const { roomDemandService } = require('../src/services/roomDemand.service');
 
 const prisma = new PrismaClient();
 
@@ -49,7 +50,7 @@ const driftRoomsQuery = `
 
 /** Yêu cầu thuê còn mở trên phòng đã thuê. */
 const openRequestsQuery = `
-  SELECT rr."id", rr."status", rr."room_id", r."room_number"
+  SELECT rr."id", rr."status", rr."tenant_id", rr."room_id", r."room_number"
     FROM "rental_requests" rr
     JOIN "rooms" r ON r."id" = rr."room_id"
    WHERE rr."status" IN ('SUBMITTED', 'CONTRACT_READY')
@@ -64,7 +65,7 @@ const openRequestsQuery = `
 
 /** Lịch xem còn mở trên phòng đã thuê (khớp theo phòng hoặc bài đăng của phòng). */
 const openAppointmentsQuery = `
-  SELECT a."id", a."status", a."appointment_time", a."room_id", r."room_number"
+  SELECT a."id", a."status", a."tenant_id", a."appointment_time", a."room_id", r."room_number"
     FROM "appointments" a
     LEFT JOIN "rooms" r ON r."id" = a."room_id"
    WHERE a."status" IN ('PENDING', 'CONFIRMED')
@@ -108,7 +109,8 @@ const cancelRequestsStatement = `
          SELECT 1 FROM "contracts" c
           WHERE c."room_id" = rr."room_id" AND c."status" = 'ACTIVE'
        )
-     );`;
+     )
+   RETURNING rr."id", rr."tenant_id";`;
 
 /** Huỷ lịch xem còn mở (giữ nguyên lịch đã COMPLETED/CANCELLED). */
 const cancelAppointmentsStatement = `
@@ -128,7 +130,8 @@ const cancelAppointmentsStatement = `
               OR c."room_id" = (SELECT p."room_id" FROM "posts" p WHERE p."id" = a."post_id")
             )
        )
-     );`;
+     )
+   RETURNING a."id", a."tenant_id", a."appointment_time";`;
 
 const main = async () => {
   requireEnv(['DB_URL']);
@@ -178,14 +181,44 @@ const main = async () => {
 
   const [roomsUpdated, requestsCancelled, appointmentsCancelled] = await prisma.$transaction([
     prisma.$executeRawUnsafe(markRoomsRentedStatement),
-    prisma.$executeRawUnsafe(cancelRequestsStatement),
-    prisma.$executeRawUnsafe(cancelAppointmentsStatement),
+    prisma.$queryRawUnsafe(cancelRequestsStatement),
+    prisma.$queryRawUnsafe(cancelAppointmentsStatement),
+  ]);
+
+  const requestsById = new Map(openRequests.map((request) => [request.id, request]));
+  const appointmentsById = new Map(openAppointments.map((appointment) => [appointment.id, appointment]));
+  await Promise.all([
+    ...requestsCancelled.map((request) => {
+      const previous = requestsById.get(request.id);
+      if (!previous) return Promise.resolve();
+      return roomDemandService.notifyCancelledDemand(
+        { rentalRequests: [{ id: request.id, tenantId: request.tenant_id }], appointments: [] },
+        previous.room_number,
+      );
+    }),
+    ...appointmentsCancelled.map((appointment) => {
+      const previous = appointmentsById.get(appointment.id);
+      if (!previous) return Promise.resolve();
+      return roomDemandService.notifyCancelledDemand(
+        {
+          rentalRequests: [],
+          appointments: [{
+            id: appointment.id,
+            tenantId: appointment.tenant_id,
+            appointmentTime: appointment.appointment_time,
+          }],
+        },
+        previous.room_number ?? 'phòng',
+      );
+    }),
   ]);
 
   console.log('\n✅ Đã áp dụng:');
   console.log(`   - rooms → RENTED: ${roomsUpdated}`);
-  console.log(`   - rental_requests → CANCELLED: ${requestsCancelled}`);
-  console.log(`   - appointments → CANCELLED: ${appointmentsCancelled}`);
+  console.log(`   - rental_requests → CANCELLED: ${requestsCancelled.length}`);
+  console.log(`   - appointments → CANCELLED: ${appointmentsCancelled.length}`);
+  console.log(`   - thông báo đã gửi cho yêu cầu thuê: ${requestsCancelled.length}`);
+  console.log(`   - thông báo đã gửi cho lịch xem: ${appointmentsCancelled.length}`);
 
   const remainingDrift = await prisma.$queryRawUnsafe(driftRoomsQuery);
   const remainingRequests = await prisma.$queryRawUnsafe(openRequestsQuery);

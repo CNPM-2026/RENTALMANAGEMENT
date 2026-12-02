@@ -923,13 +923,19 @@ async function runAllTests() {
       fullName: 'Nguyễn Văn Tenant',
       role: 'TENANT',
       phoneNumber: '0912345678',
+      avatarUrl: '/uploads/avatars/tenant.png',
     };
 
     auth.setAuthSession('token_1', 'refresh_1', mockUser);
-    const updated = auth.updateStoredUser({ fullName: 'Nguyễn Văn Tenant Đã Đổi Tên' });
+    const updated = auth.updateStoredUser({
+      fullName: 'Nguyễn Văn Tenant Đã Đổi Tên',
+      avatarUrl: undefined,
+    });
 
     assertEqual(updated?.fullName, 'Nguyễn Văn Tenant Đã Đổi Tên');
+    assertEqual(updated?.avatarUrl, '/uploads/avatars/tenant.png', 'Missing update fields should preserve the stored avatar');
     assertEqual(auth.getCurrentUser()?.fullName, 'Nguyễn Văn Tenant Đã Đổi Tên');
+    assertEqual(auth.getCurrentUser()?.avatarUrl, '/uploads/avatars/tenant.png');
     assertEqual(auth.getCurrentUser()?.email, 'tenant@rental.local', 'Unchanged fields should be preserved');
 
     // Clear session

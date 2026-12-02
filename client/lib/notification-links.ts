@@ -98,7 +98,7 @@ function resolveForPortal(
     case 'SUPPORT_TICKET':
       if (portal === 'admin') {
         return id
-          ? `/admin/support#ticket-${encodeURIComponent(id)}`
+          ? `/admin/support/${encodeURIComponent(id)}`
           : '/admin/support';
       }
       return null;

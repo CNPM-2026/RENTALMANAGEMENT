@@ -293,6 +293,12 @@ describe('reconcile nhu cầu thuê/xem phòng đã thuê', () => {
     expect(source).toContain(`c."room_id" = a."room_id"`);
     expect(source).toContain(`(SELECT p."room_id" FROM "posts" p WHERE p."id" = a."post_id")`);
   });
+
+  it('gửi thông báo cho nhu cầu đã huỷ sau khi cập nhật DB', () => {
+    expect(source).toContain('roomDemandService.notifyCancelledDemand');
+    expect(source).toContain('prisma.$queryRawUnsafe(cancelRequestsStatement)');
+    expect(source).toContain('prisma.$queryRawUnsafe(cancelAppointmentsStatement)');
+  });
 });
 
 describe('chốt an toàn target', () => {
