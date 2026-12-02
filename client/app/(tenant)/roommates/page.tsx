@@ -373,7 +373,7 @@ export default function RoommateDiscoveryPage() {
     }
 
     let cancelled = false;
-    void apiClient.posts.getMyPosts()
+    void apiClient.posts.getMyPosts("tenant")
       .then((posts) => {
         if (cancelled) return;
         setMyRoommatePost(posts.find((post) => post.postType === "FIND_ROOMMATE") ?? null);

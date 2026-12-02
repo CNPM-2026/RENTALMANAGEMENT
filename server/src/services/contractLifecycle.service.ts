@@ -449,18 +449,7 @@ export const contractLifecycleService = {
             where: { roomId: signed.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
             data: { status: 'SUPERSEDED', supersededAt: now },
           });
-          const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-          await tx.post.updateMany({
-            where: {
-              roomId: signed.contract.roomId,
-              status: 'CLOSED',
-            },
-            data: {
-              status: 'APPROVED',
-              updatedAt: now,
-              expiredAt: futureExpiry,
-            },
-          });
+          await roomDemandService.reopenLatestRentOutPost(tx, signed.contract.roomId, now);
         }
       }
 
@@ -581,11 +570,7 @@ export const contractLifecycleService = {
           where: { roomId: request.contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
           data: { status: 'SUPERSEDED', supersededAt: now },
         });
-        const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-        await tx.post.updateMany({
-          where: { roomId: request.contract.roomId, status: 'CLOSED' },
-          data: { status: 'APPROVED', updatedAt: now, expiredAt: futureExpiry },
-        });
+        await roomDemandService.reopenLatestRentOutPost(tx, request.contract.roomId, now);
       }
 
       return tx.contractTerminationRequest.findUniqueOrThrow({
@@ -834,11 +819,16 @@ export const contractLifecycleService = {
           cancelled = await roomDemandService.cancelOpenDemand(tx, { roomId: request.contract.roomId });
         }
 
+        if (request.proposedEndDate && new Date(request.proposedEndDate).getTime() <= Date.now()) {
+          throw new AppError('Ngày kết thúc đề xuất đã qua, vui lòng tạo đề xuất gia hạn mới', 400);
+        }
+
         await tx.contract.update({
           where: { id: request.contractId },
           data: {
             status: 'ACTIVE',
             endDate: request.proposedEndDate,
+            expiryNotified: false,
             ...(request.proposedMonthlyRent != null
               ? { monthlyRent: request.proposedMonthlyRent }
               : {}),
@@ -898,10 +888,11 @@ export const contractLifecycleService = {
       const landlordId = contract.room.property.landlordId;
       const dateStr = new Date(contract.endDate).toLocaleDateString('vi-VN');
 
-      await prisma.contract.update({
-        where: { id: contract.id },
+      const claimed = await prisma.contract.updateMany({
+        where: { id: contract.id, expiryNotified: false },
         data: { expiryNotified: true },
-      }).catch(() => undefined);
+      }).catch(() => ({ count: 0 }));
+      if (claimed.count !== 1) continue;
 
       await notificationService.notifyUsers(
         [contract.tenantId, landlordId],

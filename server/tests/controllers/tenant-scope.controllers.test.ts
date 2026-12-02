@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { appointmentController } from '../../src/controllers/appointment.controller';
 import { invoiceController } from '../../src/controllers/invoice.controller';
+import { postController } from '../../src/controllers/post.controller';
 
 /**
  * Cùng một tài khoản TENANT có membership: KHÔNG có `scope=tenant` thì giữ
@@ -11,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   getMyAppointments: vi.fn(),
   updateAppointmentStatus: vi.fn(),
   getMyInvoices: vi.fn(),
+  createPost: vi.fn(),
+  getMyPosts: vi.fn(),
 }));
 
 vi.mock('../../src/services/appointment.service', () => ({
@@ -23,6 +26,13 @@ vi.mock('../../src/services/appointment.service', () => ({
 
 vi.mock('../../src/services/invoice.service', () => ({
   invoiceService: { getMyInvoices: mocks.getMyInvoices },
+}));
+
+vi.mock('../../src/services/post.service', () => ({
+  postService: {
+    createPost: mocks.createPost,
+    getMyPosts: mocks.getMyPosts,
+  },
 }));
 
 const TENANT_WITH_MEMBERSHIP = {
@@ -100,5 +110,31 @@ describe('scope=tenant cho tài khoản có membership', () => {
     });
 
     expect(mocks.getMyInvoices).toHaveBeenCalledWith('landlord-1', 'LANDLORD');
+  });
+
+  it('posts/my-posts đọc tin của chính tenant khi có scope=tenant', async () => {
+    mocks.getMyPosts.mockResolvedValue([]);
+    await invoke(postController.getMyPosts, {
+      user: TENANT_WITH_MEMBERSHIP,
+      query: { scope: 'tenant' },
+    });
+
+    expect(mocks.getMyPosts).toHaveBeenCalledWith('tenant-1');
+  });
+
+  it('POST /posts với FIND_ROOMMATE bởi tenant có membership dùng id của chính tenant', async () => {
+    mocks.createPost.mockResolvedValue({ id: 'post-1' });
+    await invoke(postController.create, {
+      user: TENANT_WITH_MEMBERSHIP,
+      query: {},
+      body: { postType: 'FIND_ROOMMATE', title: 'Tìm bạn ở ghép' },
+      files: [],
+    });
+
+    expect(mocks.createPost).toHaveBeenCalledWith(
+      'tenant-1',
+      { postType: 'FIND_ROOMMATE', title: 'Tìm bạn ở ghép' },
+      [],
+    );
   });
 });

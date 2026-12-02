@@ -538,8 +538,8 @@ export const apiClient = {
      */
     search: (query: SearchPostsQuery) =>
       apiClient.post<{ meta: PaginationMeta; data: Post[] }>('/posts/search', query, { skipAuth: true }),
-    getMyPosts: () =>
-      apiClient.get<Post[]>('/posts/my-posts'),
+    getMyPosts: (scope?: 'tenant') =>
+      apiClient.get<Post[]>('/posts/my-posts', scope ? { scope } : undefined),
     getById: (id: string) =>
       apiClient.get<Post>(`/posts/${id}`),
     create: (formData: FormData | CreatePostPayload) =>
@@ -575,25 +575,33 @@ export const apiClient = {
       apiClient.patch<Contract>(`/contracts/${id}/status`, payload),
 
     /** Gửi yêu cầu chấm dứt kèm bằng chứng (FormData: reason/details/images/...). */
-    createTerminationRequest: (id: string, payload: FormData | CreateContractTerminationPayload) =>
-      apiClient.post<ContractTerminationRequest>(`/contracts/${id}/termination-requests`, payload),
-    getTerminationRequests: (status?: ContractTerminationStatus) =>
+    createTerminationRequest: (id: string, payload: FormData | CreateContractTerminationPayload, scope?: 'landlord') =>
+      apiClient.post<ContractTerminationRequest>(
+        `/contracts/${id}/termination-requests`,
+        payload,
+        scope ? { params: { scope } } : undefined,
+      ),
+    getTerminationRequests: (status?: ContractTerminationStatus, scope?: 'landlord') =>
       apiClient.get<ContractTerminationRequest[]>(
         '/contracts/termination-requests',
-        status ? { status } : undefined,
+        status || scope ? { ...(status ? { status } : {}), ...(scope ? { scope } : {}) } : undefined,
       ),
     reviewTerminationRequest: (requestId: string, payload: ReviewContractTerminationPayload) =>
       apiClient.patch<ContractTerminationRequest>(
         `/contracts/termination-requests/${requestId}/review`,
         payload,
       ),
-    confirmDepositRefund: (requestId: string) =>
+    confirmDepositRefund: (requestId: string, scope?: 'landlord') =>
       apiClient.patch<ContractTerminationRequest>(
         `/contracts/termination-requests/${requestId}/refund-paid`,
+        undefined,
+        scope ? { params: { scope } } : undefined,
       ),
-    signTerminationRequest: (requestId: string) =>
+    signTerminationRequest: (requestId: string, scope?: 'landlord') =>
       apiClient.patch<ContractTerminationRequest>(
         `/contracts/termination-requests/${requestId}/sign`,
+        undefined,
+        scope ? { params: { scope } } : undefined,
       ),
     forceTerminateRequest: (
       requestId: string,
@@ -610,17 +618,22 @@ export const apiClient = {
       ),
 
     /** Đề xuất ký tiếp; bên còn lại dùng `respondRenewalRequest`. */
-    createRenewalRequest: (id: string, payload: CreateContractRenewalPayload) =>
-      apiClient.post<ContractRenewalRequest>(`/contracts/${id}/renewal-requests`, payload),
-    getRenewalRequests: (status?: ContractRenewalStatus) =>
+    createRenewalRequest: (id: string, payload: CreateContractRenewalPayload, scope?: 'landlord') =>
+      apiClient.post<ContractRenewalRequest>(
+        `/contracts/${id}/renewal-requests`,
+        payload,
+        scope ? { params: { scope } } : undefined,
+      ),
+    getRenewalRequests: (status?: ContractRenewalStatus, scope?: 'landlord') =>
       apiClient.get<ContractRenewalRequest[]>(
         '/contracts/renewal-requests',
-        status ? { status } : undefined,
+        status || scope ? { ...(status ? { status } : {}), ...(scope ? { scope } : {}) } : undefined,
       ),
-    respondRenewalRequest: (requestId: string, payload: RespondContractRenewalPayload) =>
+    respondRenewalRequest: (requestId: string, payload: RespondContractRenewalPayload, scope?: 'landlord') =>
       apiClient.patch<ContractRenewalRequest>(
         `/contracts/renewal-requests/${requestId}/respond`,
         payload,
+        scope ? { params: { scope } } : undefined,
       ),
   },
 

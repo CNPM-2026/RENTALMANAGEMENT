@@ -427,17 +427,66 @@ describe('occupancyService.resolveVerifiedOccupancy', () => {
       verifiedAt: new Date('2026-01-05T00:00:00Z'),
     });
   });
+
+  it('bản VERIFIED của bạn ở ghép gắn cùng hợp đồng được dùng khi bản chủ hợp đồng đã superseded', async () => {
+    mocks.declarationFindMany
+      .mockResolvedValueOnce([
+        {
+          id: 'd-host-old',
+          occupants: 1,
+          status: 'SUPERSEDED',
+          verifiedAt: new Date('2026-10-01T00:00:00Z'),
+          supersededAt: new Date('2026-11-05T00:00:00Z'),
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'd-roommate-verified',
+          occupants: 2,
+          status: 'VERIFIED',
+          verifiedAt: new Date('2026-11-06T00:00:00Z'),
+          supersededAt: null,
+        },
+      ]);
+    mocks.declarationCount.mockResolvedValue(0);
+
+    const result = await occupancyService.resolveVerifiedOccupancy({
+      roomId: ROOM_ID,
+      tenantId: TENANT_ID,
+      month: 11,
+      year: 2026,
+    });
+
+    expect(result).toEqual({
+      declarationId: 'd-roommate-verified',
+      occupants: 2,
+      verifiedAt: new Date('2026-11-06T00:00:00Z'),
+    });
+  });
 });
 
 describe('occupancyService.getRoomOccupancy', () => {
-  it('tenant không có hợp đồng cho phòng -> 403', async () => {
+  it('tenant không có hợp đồng và không phải bạn ở ghép -> 403', async () => {
     mocks.contractFindFirst.mockResolvedValue(null);
+    mocks.declarationFindFirst.mockResolvedValue(null);
 
     await expectAppError(
       occupancyService.getRoomOccupancy({ userId: TENANT_ID, role: 'TENANT' }, ROOM_ID),
       403,
     );
     expect(mocks.declarationFindMany).not.toHaveBeenCalled();
+  });
+
+  it('bạn ở ghép có khai báo trên hợp đồng ACTIVE được xem lịch sử của chính mình', async () => {
+    mocks.contractFindFirst.mockResolvedValue(null);
+    mocks.declarationFindFirst.mockResolvedValue({ id: 'dec-roommate' });
+    mocks.declarationFindMany.mockResolvedValue([]);
+
+    await occupancyService.getRoomOccupancy({ userId: TENANT_ID, role: 'TENANT' }, ROOM_ID);
+
+    expect(mocks.declarationFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { roomId: ROOM_ID, tenantId: TENANT_ID } }),
+    );
   });
 
   it('tenant có hợp đồng chỉ thấy lịch sử của chính mình', async () => {

@@ -69,7 +69,8 @@ function TenantContractDetailContent() {
   const cannotSign = isTerminated || isAdminObserver;
 
   React.useEffect(() => {
-    apiClient.contracts.getMyContracts("tenant")
+    const scope = getCurrentUser()?.role === "ADMIN" ? undefined : "tenant";
+    apiClient.contracts.getMyContracts(scope)
       .then((items) => {
         const found = items.find((item) => item.id === contractId);
         if (!found) throw new Error("Không tìm thấy hợp đồng.");
@@ -85,8 +86,9 @@ function TenantContractDetailContent() {
   // Sau khi gửi / phản hồi yêu cầu vòng đời, tải lại để header và trạng thái hợp
   // đồng phản ánh dữ liệu server (ví dụ hợp đồng đã TERMINATED hoặc đã ký tiếp).
   const reloadContract = React.useCallback(() => {
+    const scope = getCurrentUser()?.role === "ADMIN" ? undefined : "tenant";
     void apiClient.contracts
-      .getMyContracts("tenant")
+      .getMyContracts(scope)
       .then((items) => {
         const found = items.find((item) => item.id === contractId);
         if (!found) return;

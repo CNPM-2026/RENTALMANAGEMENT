@@ -205,7 +205,21 @@ export const occupancyService = {
         where: { roomId, tenantId: actor.userId, status: 'ACTIVE' },
         select: { id: true },
       });
-      isTenant = Boolean(contract);
+      if (contract) {
+        isTenant = true;
+      } else {
+        const coTenant = await prisma.roomOccupancyDeclaration.findFirst({
+          where: {
+            roomId,
+            tenantId: actor.userId,
+            status: { in: ['PENDING', 'VERIFIED'] },
+            supersededAt: null,
+            contract: { status: 'ACTIVE' },
+          },
+          select: { id: true },
+        });
+        isTenant = Boolean(coTenant);
+      }
     }
     if (!isLandlord && !isTenant) {
       throw new AppError('Bạn không có quyền xem thông tin số người ở của phòng này', 403);
@@ -340,17 +354,37 @@ export const occupancyService = {
       orderBy: [{ verifiedAt: 'desc' }, { declaredAt: 'desc' }],
     });
 
-    // Khai báo mới đang chờ xác minh thì bản đã xác minh trước đó vẫn có hiệu lực:
-    // việc khai lại không được làm giảm tiền nước trước khi chủ trọ xác minh.
+    // Khai báo mới đang chờ xác minh (của chủ hợp đồng hoặc người ở ghép cùng
+    // hợp đồng) thì bản đã xác minh trước đó vẫn có hiệu lực: việc khai lại
+    // không được làm giảm tiền nước trước khi chủ trọ xác minh.
     const hasPendingReplacement = (await prisma.roomOccupancyDeclaration.count({
-      where: { roomId: params.roomId, tenantId: params.tenantId, status: 'PENDING', supersededAt: null },
+      where: {
+        roomId: params.roomId,
+        status: 'PENDING',
+        supersededAt: null,
+        OR: [{ tenantId: params.tenantId }, { contract: { tenantId: params.tenantId } }],
+      },
     })) > 0;
-    const applicable = candidates.find(
-      (row) =>
-        !row.supersededAt ||
-        row.supersededAt.getTime() > periodEnd.getTime() ||
-        hasPendingReplacement,
-    );
+    const isApplicable = (row: { supersededAt: Date | null; verifiedAt: Date | null }) =>
+      row.verifiedAt !== null &&
+      (!row.supersededAt || row.supersededAt.getTime() > periodEnd.getTime() || hasPendingReplacement);
+
+    let applicable = candidates.find(isApplicable);
+    if (!applicable) {
+      // Khi chấp nhận bạn ở ghép, bản khai báo hợp đồng mới gắn `tenantId` của
+      // người ở ghép và `contractId` của chủ hợp đồng. Cần kiểm tra theo quan hệ
+      // hợp đồng đó để hoá đơn nước không rơi về mặc định 1 người.
+      const contractCandidates = await prisma.roomOccupancyDeclaration.findMany({
+        where: {
+          roomId: params.roomId,
+          contract: { tenantId: params.tenantId },
+          status: { in: ['VERIFIED', 'SUPERSEDED'] },
+          verifiedAt: { not: null, lte: periodEnd },
+        },
+        orderBy: [{ verifiedAt: 'desc' }, { declaredAt: 'desc' }],
+      });
+      applicable = contractCandidates.find(isApplicable);
+    }
     if (!applicable || applicable.verifiedAt === null) return null;
 
     return {
