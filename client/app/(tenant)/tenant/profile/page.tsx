@@ -87,6 +87,11 @@ export default function TenantProfilePage() {
         setFullName(currentUser.fullName || "");
         setPhone(currentUser.phone || "");
         setAvatarPreview(currentUser.avatarUrl || null);
+        updateStoredUser({
+          fullName: currentUser.fullName,
+          phone: currentUser.phone,
+          avatarUrl: currentUser.avatarUrl,
+        });
 
         const profile = (currentUser as UserWithProfile).profile;
         if (profile) {
@@ -113,6 +118,7 @@ export default function TenantProfilePage() {
           setUser(local as UserWithProfile);
           setFullName(local.fullName || "");
           setPhone(local.phone || "");
+          setAvatarPreview(local.avatarUrl || null);
         }
       } finally {
         setIsLoading(false);
@@ -218,19 +224,19 @@ export default function TenantProfilePage() {
       </div>
 
       {/* Profile Section Tabs */}
-      <div className="flex border-b border-[#e2e7e1] gap-6 text-[14px] font-medium">
-        <button className="pb-3 border-b-2 border-[#15594f] text-[#15594f] font-semibold cursor-pointer">
+      <div className="flex flex-nowrap gap-4 overflow-x-auto border-b border-[#e2e7e1] text-[13px] font-medium sm:gap-6 sm:text-[14px]">
+        <button className="shrink-0 whitespace-nowrap pb-3 border-b-2 border-[#15594f] text-[#15594f] font-semibold cursor-pointer">
           Thông tin cơ bản
         </button>
         <Link
           href="/tenant/roommate-profile"
-          className="pb-3 text-[#74817b] hover:text-[#203c37] transition-colors"
+          className="shrink-0 whitespace-nowrap pb-3 text-[#74817b] hover:text-[#203c37] transition-colors"
         >
           Hồ sơ gu sống & Ở ghép
         </Link>
         <Link
           href="/tenant/settings"
-          className="pb-3 text-[#74817b] hover:text-[#203c37] transition-colors"
+          className="shrink-0 whitespace-nowrap pb-3 text-[#74817b] hover:text-[#203c37] transition-colors"
         >
           Bảo mật & Cài đặt
         </Link>

@@ -23,7 +23,7 @@ export function ResponsivePortalProvider({
     if (!isOpen) return;
 
     const originalOverflow = document.body.style.overflow;
-    const desktopBreakpoint = window.matchMedia("(min-width: 768px)");
+    const desktopBreakpoint = window.matchMedia("(min-width: 1280px)");
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOpen(false);
     };
@@ -65,7 +65,7 @@ export function MobilePortalMenuButton() {
     <button
       type="button"
       aria-label="Mở menu điều hướng"
-      className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#203c37] hover:bg-[#f7f6f2] md:hidden"
+      className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[#203c37] hover:bg-[#f7f6f2] xl:hidden"
       onClick={() => setIsOpen(true)}
     >
       <Menu className="size-5" />
@@ -86,9 +86,9 @@ export function ResponsiveSidebar({
 
   return (
     <>
-      <aside className={cn("hidden md:flex", className)}>{children}</aside>
+      <aside className={cn("hidden xl:flex", className)}>{children}</aside>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden" role="presentation">
+        <div className="fixed inset-0 z-50 flex xl:hidden" role="presentation">
           <button
             type="button"
             className="absolute inset-0 bg-black/40"
