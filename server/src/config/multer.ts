@@ -33,7 +33,7 @@ const extensionToSignature: Record<string, keyof typeof imageSignatures> = {
 };
 
 export const validateUploadedImages = async (req: any, res: any, next: any) => {
-  const uploaded = req.files ?? [];
+  const uploaded = req.files ?? (req.file ? [req.file] : []);
   const files = (Array.isArray(uploaded) ? uploaded : Object.values(uploaded).flat()) as Express.Multer.File[];
   try {
     for (const file of files) {

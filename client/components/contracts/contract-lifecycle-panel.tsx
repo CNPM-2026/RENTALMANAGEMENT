@@ -74,11 +74,13 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
   });
   const [responseNote, setResponseNote] = React.useState("");
 
+  const lifecycleScope = role === "LANDLORD" ? ("landlord" as const) : undefined;
+
   const refresh = React.useCallback(async () => {
     try {
       const [terminationItems, renewalItems] = await Promise.all([
-        apiClient.contracts.getTerminationRequests(),
-        apiClient.contracts.getRenewalRequests(),
+        apiClient.contracts.getTerminationRequests(undefined, lifecycleScope),
+        apiClient.contracts.getRenewalRequests(undefined, lifecycleScope),
       ]);
       setTerminations(terminationItems.filter((item) => item.contractId === contract.id));
       setRenewals(renewalItems.filter((item) => item.contractId === contract.id));
@@ -88,14 +90,14 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     } finally {
       setIsLoading(false);
     }
-  }, [contract.id]);
+  }, [contract.id, lifecycleScope]);
 
   // Nạp dữ liệu lần đầu bằng promise callback để không setState đồng bộ trong effect.
   React.useEffect(() => {
     let isCancelled = false;
     Promise.all([
-      apiClient.contracts.getTerminationRequests(),
-      apiClient.contracts.getRenewalRequests(),
+      apiClient.contracts.getTerminationRequests(undefined, lifecycleScope),
+      apiClient.contracts.getRenewalRequests(undefined, lifecycleScope),
     ])
       .then(([terminationItems, renewalItems]) => {
         if (isCancelled) return;
@@ -113,7 +115,7 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     return () => {
       isCancelled = true;
     };
-  }, [contract.id]);
+  }, [contract.id, lifecycleScope]);
 
   const pendingTermination = terminations.find((item) => item.status === "PENDING") ?? null;
   const latestTermination = terminations[0] ?? null;
@@ -174,7 +176,7 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
 
     setIsSubmitting(true);
     try {
-      await apiClient.contracts.createTerminationRequest(contract.id, formData);
+      await apiClient.contracts.createTerminationRequest(contract.id, formData, lifecycleScope);
       setIsTerminationOpen(false);
       setSuccess("Đã gửi yêu cầu chấm dứt kèm bằng chứng. Admin sẽ xem xét và phản hồi.");
       notifyChanged();
@@ -190,13 +192,17 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     setError(null);
     setIsSubmitting(true);
     try {
-      await apiClient.contracts.createRenewalRequest(contract.id, {
-        proposedEndDate: renewalForm.proposedEndDate || null,
-        ...(renewalForm.proposedMonthlyRent
-          ? { proposedMonthlyRent: Number(renewalForm.proposedMonthlyRent) }
-          : {}),
-        note: renewalForm.note.trim() || null,
-      });
+      await apiClient.contracts.createRenewalRequest(
+        contract.id,
+        {
+          proposedEndDate: renewalForm.proposedEndDate || null,
+          ...(renewalForm.proposedMonthlyRent
+            ? { proposedMonthlyRent: Number(renewalForm.proposedMonthlyRent) }
+            : {}),
+          note: renewalForm.note.trim() || null,
+        },
+        lifecycleScope,
+      );
       setIsRenewalOpen(false);
       setSuccess("Đã gửi đề xuất ký tiếp. Bên còn lại sẽ nhận thông báo để phản hồi.");
       notifyChanged();
@@ -212,10 +218,14 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     setIsSubmitting(true);
     setError(null);
     try {
-      await apiClient.contracts.respondRenewalRequest(pendingRenewal.id, {
-        status,
-        note: responseNote.trim() || null,
-      });
+      await apiClient.contracts.respondRenewalRequest(
+        pendingRenewal.id,
+        {
+          status,
+          note: responseNote.trim() || null,
+        },
+        lifecycleScope,
+      );
       setResponseNote("");
       setSuccess(status === "APPROVED" ? "Đã đồng ý ký tiếp hợp đồng." : "Đã từ chối ký tiếp.");
       notifyChanged();
@@ -230,7 +240,7 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     setIsSubmitting(true);
     setError(null);
     try {
-      await apiClient.contracts.confirmDepositRefund(request.id);
+      await apiClient.contracts.confirmDepositRefund(request.id, lifecycleScope);
       setSuccess("Đã xác nhận hoàn tiền cọc cho người thuê.");
       notifyChanged();
     } catch (err) {
@@ -244,7 +254,7 @@ export function ContractLifecyclePanel({ contract, role, currentUserId, onChange
     setIsSubmitting(true);
     setError(null);
     try {
-      const updated = await apiClient.contracts.signTerminationRequest(request.id);
+      const updated = await apiClient.contracts.signTerminationRequest(request.id, lifecycleScope);
       const completed = Boolean(updated.landlordSignedAt && updated.tenantSignedAt);
       setSuccess(
         completed

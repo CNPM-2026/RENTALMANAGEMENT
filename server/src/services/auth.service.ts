@@ -405,6 +405,7 @@ export const authService = {
       where: {
         isEmailVerified: false,
         emailVerificationCodes: {
+          some: {},
           every: { expiresAt: { lt: new Date() } },
         },
       },
@@ -854,7 +855,7 @@ export const authService = {
     if (!user || !user.isActive) {
       throw new AppError('Tài khoản không tồn tại hoặc đã bị khóa', 404);
     }
-    if (!user.passwordHash) {
+    if (!hasUsablePassword(user.passwordHash)) {
       throw new AppError('Tài khoản này đăng nhập bằng Google. Vui lòng sử dụng tính năng Đặt lại mật khẩu để tạo mật khẩu.', 400);
     }
     const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);

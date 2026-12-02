@@ -54,7 +54,7 @@ router.patch(
 );
 router.patch(
   '/termination-requests/:requestId/refund-paid',
-  authorize('LANDLORD'),
+  authorizeStaffOr('APPOINTMENTS', 'LANDLORD'),
   contractController.confirmDepositRefund,
 );
 router.patch(

@@ -1792,7 +1792,7 @@ export interface SocketEvents {
 
   // Server to Client
   receive_message: (message: Message) => void;
-  user_typing: (data: { userId: string; isTyping: boolean }) => void;
+  user_typing: (data: { conversationId?: string; userId: string; isTyping: boolean }) => void;
   new_notification: (notification: Notification) => void;
   error_message: (error: { message: string }) => void;
 }

@@ -15,8 +15,10 @@ const router = Router();
 // giống các route phòng/nhà trọ. Tin ở ghép (FIND_ROOMMATE) của người thuê không bị chặn.
 const requireStaffPostPermission = (req: AuthRequest, res: Response, next: NextFunction) => {
   const user = req.user;
-  const isFindRoommate = req.method === 'POST' && req.body?.postType === 'FIND_ROOMMATE';
-  if (user?.landlordId && !isFindRoommate && !user.staffPermissions?.includes('PROPERTIES_ROOMS')) {
+  const isTenantRoommateScope =
+    user?.role === 'TENANT' &&
+    (req.query.scope === 'tenant' || (req.method === 'POST' && req.body?.postType === 'FIND_ROOMMATE'));
+  if (user?.landlordId && !isTenantRoommateScope && !user.staffPermissions?.includes('PROPERTIES_ROOMS')) {
     return next(new AppError('Bạn không có quyền quản lý tin đăng của nhà trọ này', 403));
   }
   return next();

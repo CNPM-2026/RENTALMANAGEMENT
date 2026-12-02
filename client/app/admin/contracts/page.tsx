@@ -38,6 +38,7 @@ export default function AdminContractsPage() {
   const [effectiveDates, setEffectiveDates] = React.useState<Record<string, string>>({});
   const [banTargets, setBanTargets] = React.useState<Record<string, "NONE" | "TENANT" | "LANDLORD">>({});
   const [focusId, setFocusId] = React.useState<string | null>(null);
+  const handledFocusRequestRef = React.useRef<string | null>(null);
 
   const load = React.useCallback(async (status: ContractTerminationStatus | "ALL") => {
     try {
@@ -78,13 +79,16 @@ export default function AdminContractsPage() {
   }, [statusFilter]);
 
   // Thông báo CONTRACT_TERMINATION cho Admin mang ID yêu cầu: chuyển sang tab
-  // "Tất cả" (yêu cầu có thể đã xử lý) rồi cuộn/tô sáng hồ sơ tương ứng.
+  // "Tất cả" một lần duy nhất rồi cuộn/tô sáng hồ sơ tương ứng khi dữ liệu về.
   React.useEffect(() => {
     const id = readFocusParam("request");
     if (!id) return;
     const frame = window.requestAnimationFrame(() => {
-      setStatusFilter("ALL");
-      setFocusId(id);
+      if (handledFocusRequestRef.current !== id) {
+        handledFocusRequestRef.current = id;
+        setStatusFilter("ALL");
+        setFocusId(id);
+      }
       window.requestAnimationFrame(() => scrollToFocus(`request-${id}`));
     });
     return () => window.cancelAnimationFrame(frame);

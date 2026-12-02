@@ -442,12 +442,33 @@ export const contractService = {
         appointments: [],
       };
       if (status === 'ACTIVE') {
-        const claimedRoom = await tx.room.updateMany({
-          where: { id: contract.roomId, status: 'AVAILABLE' },
-          data: { status: 'RENTED' },
-        });
-        if (claimedRoom.count !== 1) {
-          throw new AppError('Phòng không còn sẵn sàng để kích hoạt hợp đồng', 409);
+        if (contract.status === 'SUSPENDED') {
+          const room = await tx.room.findUnique({
+            where: { id: contract.roomId },
+            select: { status: true },
+          });
+          if (!room) {
+            throw new AppError('Không tìm thấy phòng của hợp đồng', 404);
+          }
+          if (room.status === 'AVAILABLE') {
+            const claimedRoom = await tx.room.updateMany({
+              where: { id: contract.roomId, status: 'AVAILABLE' },
+              data: { status: 'RENTED' },
+            });
+            if (claimedRoom.count !== 1) {
+              throw new AppError('Phòng không còn sẵn sàng để kích hoạt hợp đồng', 409);
+            }
+          } else if (room.status !== 'RENTED') {
+            throw new AppError('Phòng không còn sẵn sàng để kích hoạt hợp đồng', 409);
+          }
+        } else {
+          const claimedRoom = await tx.room.updateMany({
+            where: { id: contract.roomId, status: 'AVAILABLE' },
+            data: { status: 'RENTED' },
+          });
+          if (claimedRoom.count !== 1) {
+            throw new AppError('Phòng không còn sẵn sàng để kích hoạt hợp đồng', 409);
+          }
         }
         await tx.post.updateMany({
           where: { roomId: contract.roomId, status: { in: ['PENDING', 'APPROVED'] } },
@@ -456,12 +477,20 @@ export const contractService = {
         // Kích hoạt hợp đồng = phòng đã thuê ⇒ huỷ nhu cầu còn mở của phòng.
         cancelled = await roomDemandService.cancelOpenDemand(tx, { roomId: contract.roomId });
       } else if (status === 'TERMINATED' || status === 'EXPIRED') {
-        if (contract.status === 'ACTIVE') {
+        const otherContract = await tx.contract.findFirst({
+          where: {
+            roomId: contract.roomId,
+            id: { not: contractId },
+            status: { in: ['PENDING', 'ACTIVE'] },
+          },
+          select: { id: true },
+        });
+        if (!otherContract && ['ACTIVE', 'PENDING', 'SUSPENDED'].includes(contract.status)) {
           const releasedRoom = await tx.room.updateMany({
             where: { id: contract.roomId, status: 'RENTED' },
             data: { status: 'AVAILABLE' },
           });
-          if (releasedRoom.count !== 1) {
+          if (contract.status === 'ACTIVE' && releasedRoom.count !== 1) {
             throw new AppError('Trạng thái phòng không khớp với hợp đồng đang hoạt động', 409);
           }
         }
@@ -470,21 +499,10 @@ export const contractService = {
           where: { roomId: contract.roomId, status: { in: ['PENDING', 'VERIFIED'] }, supersededAt: null },
           data: { status: 'SUPERSEDED', supersededAt: new Date() },
         });
-        // Mở lại tin đăng của phòng khi hợp đồng kết thúc/chấm dứt:
-        // Cập nhật updatedAt = thời điểm hủy/kết thúc hợp đồng và gia hạn expiredAt để hiển thị công khai cho mọi người
-        const now = new Date();
-        const futureExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-        await tx.post.updateMany({
-          where: {
-            roomId: contract.roomId,
-            status: 'CLOSED',
-          },
-          data: {
-            status: 'APPROVED',
-            updatedAt: now,
-            expiredAt: futureExpiry,
-          },
-        });
+        // Mở lại tối đa 1 tin CHO THUÊ gần nhất của phòng khi không còn hợp đồng giữ phòng
+        if (!otherContract) {
+          await roomDemandService.reopenLatestRentOutPost(tx, contract.roomId, new Date());
+        }
       }
 
       const updated = await tx.contract.updateMany({

@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Plus, FileCheck, Search, Eye } from "lucide-react";
+import { Plus, FileCheck, Search, Eye, Download } from "lucide-react";
 import { apiClient } from "@/lib/api";
+import { downloadContractPdf } from "@/lib/contract-pdf";
 import { Contract, ContractStatus, RentalRequest } from "@/types/models";
 import { Modal } from "@/components/ui/modal";
 
@@ -60,6 +61,8 @@ export default function LandlordContractsPage() {
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [form, setForm] = React.useState({ roomId: "", tenantId: "", startDate: "", endDate: "", depositPaid: "", monthlyRent: "", terms: "" });
   const [formError, setFormError] = React.useState("");
+  const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
+  const [pdfError, setPdfError] = React.useState<string | null>(null);
   const [dateBounds, setDateBounds] = React.useState({
     minStart: "",
     maxStart: "",
@@ -129,8 +132,26 @@ export default function LandlordContractsPage() {
     }
   };
 
+  const handleDownloadPdf = async (contract: Contract) => {
+    if (downloadingId) return;
+    setDownloadingId(contract.id);
+    setPdfError(null);
+    try {
+      await downloadContractPdf(contract);
+    } catch (error) {
+      setPdfError(error instanceof Error ? error.message : "Không thể tạo file PDF hợp đồng.");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {pdfError && (
+        <p className="rounded-[8px] border border-[#efc6bb] bg-[#fbeae6] px-3 py-2 text-[13px] text-[#a4422c]">
+          {pdfError}
+        </p>
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-[12px] text-[#74817b]">Cho thuê</p>
@@ -228,13 +249,24 @@ export default function LandlordContractsPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <Link
-                          href={`/landlord/contracts/${item.id}`}
-                          className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15594f] hover:underline"
-                        >
-                          <Eye className="size-3.5" />
-                          <span>Quản lý</span>
-                        </Link>
+                        <div className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            disabled={downloadingId === item.id}
+                            onClick={() => void handleDownloadPdf(item)}
+                            className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#203c37] hover:text-[#15594f] disabled:opacity-50 cursor-pointer"
+                          >
+                            <Download className="size-3.5" />
+                            <span>{downloadingId === item.id ? "Đang xuất..." : "Tải PDF"}</span>
+                          </button>
+                          <Link
+                            href={`/landlord/contracts/${item.id}`}
+                            className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#15594f] hover:underline"
+                          >
+                            <Eye className="size-3.5" />
+                            <span>Quản lý</span>
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );

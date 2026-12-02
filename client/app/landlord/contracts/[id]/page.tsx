@@ -3,12 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Building2, CalendarDays, ExternalLink, FileCheck, Mail, Phone, ShieldCheck, User, Users } from "lucide-react";
+import { ArrowLeft, Building2, CalendarDays, Download, ExternalLink, FileCheck, Mail, Phone, Printer, ShieldCheck, User, Users } from "lucide-react";
 import { apiClient } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { formatCurrency } from "@/lib/utils";
 import { ContractLifecyclePanel } from "@/components/contracts/contract-lifecycle-panel";
+import { ContractDocumentSheet } from "@/components/contracts/contract-document-sheet";
+import { downloadContractPdf } from "@/lib/contract-pdf";
 import type { Contract } from "@/types/models";
 
 function formatDate(value?: string | null) {
@@ -22,6 +25,8 @@ export default function LandlordContractDetailPage() {
   const [contract, setContract] = React.useState<Contract | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = React.useState(false);
+  const [pdfError, setPdfError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     try {
@@ -80,10 +85,41 @@ export default function LandlordContractDetailPage() {
 
   const property = contract.room?.property;
   const isExpired = contract.isExpired || contract.status === "EXPIRED";
+  const isTerminated =
+    contract.status === "TERMINATED" ||
+    (contract.status as string) === "CANCELLED" ||
+    contract.status === "EXPIRED" ||
+    contract.status === "SUSPENDED";
+
+  const handlePrint = () => {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    setPdfError(null);
+    try {
+      await downloadContractPdf(contract);
+    } catch (err) {
+      setPdfError(
+        err instanceof Error ? err.message : "Không thể tạo file PDF hợp đồng.",
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {pdfError && (
+        <p className="rounded-[8px] border border-[#efc6bb] bg-[#fbeae6] px-3 py-2 text-[13px] text-[#a4422c] print:hidden">
+          {pdfError}
+        </p>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <div className="space-y-1">
           <Link
             href="/landlord/contracts"
@@ -91,20 +127,59 @@ export default function LandlordContractDetailPage() {
           >
             <ArrowLeft className="size-3.5" /> Danh sách hợp đồng
           </Link>
-          <h1 className="text-[26px] font-semibold text-[#203c37]">Chi tiết hợp đồng</h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[26px] font-semibold text-[#203c37]">Chi tiết hợp đồng</h1>
+            <Badge
+              variant={
+                contract.status === "TERMINATED" ||
+                (contract.status as string) === "CANCELLED" ||
+                contract.status === "SUSPENDED"
+                  ? "error"
+                  : isExpired
+                    ? "warning"
+                    : contract.status === "ACTIVE"
+                      ? "success"
+                      : "neutral"
+              }
+            >
+              {contract.status === "TERMINATED" ||
+              (contract.status as string) === "CANCELLED"
+                ? "Đã chấm dứt"
+                : contract.status === "SUSPENDED"
+                  ? "Tạm đình chỉ"
+                  : isExpired
+                    ? "Đã đến hạn ký tiếp"
+                    : contract.status === "ACTIVE"
+                      ? "Đang hiệu lực"
+                      : "Chờ ký"}
+            </Badge>
+          </div>
           <p className="text-[13px] text-[#74817b]">
             Mã hợp đồng: <strong className="text-[#203c37]">{contract.id}</strong>
           </p>
         </div>
-        <Badge variant={isExpired ? "warning" : contract.status === "ACTIVE" ? "success" : "neutral"}>
-          {isExpired
-            ? "Đã đến hạn ký tiếp"
-            : contract.status === "ACTIVE"
-              ? "Đang hiệu lực"
-              : contract.status === "TERMINATED"
-                ? "Đã chấm dứt"
-                : "Chờ ký"}
-        </Badge>
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrint}
+            leftIcon={<Printer className="size-4 text-[#15594f]" />}
+            className="font-medium bg-white"
+          >
+            In hợp đồng
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={downloadingPdf}
+            loading={downloadingPdf}
+            onClick={() => void handleDownloadPdf()}
+            leftIcon={<Download className="size-4 text-[#15594f]" />}
+            className="font-medium bg-white"
+          >
+            Tải bản PDF
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -326,12 +401,48 @@ export default function LandlordContractDetailPage() {
         </div>
       </div>
 
-      <ContractLifecyclePanel
-        contract={contract}
-        role="LANDLORD"
-        currentUserId={property?.landlord?.id ?? ""}
-        onChanged={() => void load()}
-      />
+      <div className="print:hidden space-y-6">
+        <ContractLifecyclePanel
+          contract={contract}
+          role="LANDLORD"
+          currentUserId={property?.landlord?.id ?? ""}
+          onChanged={() => void load()}
+        />
+      </div>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div>
+            <h2 className="text-[18px] font-bold text-[#203c37]">
+              Văn bản hợp đồng điện tử hai bên
+            </h2>
+            <p className="text-[12px] text-[#74817b]">
+              Bản hợp đồng đầy đủ gồm thông tin Bên A, Bên B, điều khoản và chữ ký số xác thực.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={downloadingPdf}
+            loading={downloadingPdf}
+            onClick={() => void handleDownloadPdf()}
+            leftIcon={<Download className="size-4" />}
+          >
+            Tải bản PDF
+          </Button>
+        </div>
+        <ContractDocumentSheet
+          contract={contract}
+          contractId={contract.id}
+          isSigned={Boolean(contract.tenantSignedAt)}
+          signatureTimestamp={
+            contract.tenantSignedAt
+              ? new Date(contract.tenantSignedAt).toLocaleString("vi-VN")
+              : null
+          }
+          isTerminated={isTerminated}
+        />
+      </section>
     </div>
   );
 }

@@ -236,20 +236,6 @@ export const roommateInvitationService = {
     }
 
     const updated = await prisma.roommateInvitation.update({ where: { id }, data: { status } });
-    if (status === 'DECLINED' || status === 'CANCELLED') {
-      const roomId = invitation.roomId || invitation.post?.roomId;
-      if (roomId) {
-        await prisma.roomOccupancyDeclaration.updateMany({
-          where: {
-            roomId,
-            tenantId: { in: [invitation.senderId, invitation.recipientId] },
-            status: 'PENDING',
-            supersededAt: null,
-          },
-          data: { status: 'SUPERSEDED', supersededAt: new Date() },
-        });
-      }
-    }
     if (status === 'DECLINED') {
       await notificationService.createNotification(
         invitation.senderId,

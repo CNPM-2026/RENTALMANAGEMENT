@@ -13,6 +13,7 @@ router.use(authenticate, authorize('TENANT', 'LANDLORD', 'STAFF', 'ADMIN'));
 router.put(
   '/profile', 
   upload.single('avatar'), 
+  validateUploadedImages,
   validate(updateProfileSchema), 
   userController.updateProfile
 );

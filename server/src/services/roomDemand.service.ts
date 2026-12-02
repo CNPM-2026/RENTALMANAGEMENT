@@ -106,4 +106,49 @@ export const roomDemandService = {
     if (jobs.length === 0) return;
     await Promise.all(jobs.map((job) => job.catch(() => undefined)));
   },
+
+  /**
+   * Mở lại tối đa 01 tin CHO THUÊ (`RENT_OUT`) gần nhất đã bị đóng khi hợp đồng
+   * kết thúc/chấm dứt và phòng trở về `AVAILABLE`.
+   *
+   * Không bao giờ mở lại tin `FIND_ROOMMATE` của khách thuê cũ, không mở lại
+   * tin của tài khoản đang bị khóa, và không tạo >1 tin `RENT_OUT` hoạt động.
+   */
+  reopenLatestRentOutPost: async (
+    tx: Prisma.TransactionClient,
+    roomId: string,
+    now: Date = new Date(),
+  ): Promise<void> => {
+    const existingActive = await tx.post.findFirst({
+      where: {
+        roomId,
+        postType: 'RENT_OUT',
+        status: { in: ['PENDING', 'APPROVED'] },
+      },
+      select: { id: true },
+    });
+    if (existingActive) return;
+
+    const latestClosed = await tx.post.findFirst({
+      where: {
+        roomId,
+        postType: 'RENT_OUT',
+        status: 'CLOSED',
+        author: { isActive: true },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+    if (!latestClosed) return;
+
+    const futureExpiry = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    await tx.post.updateMany({
+      where: { id: latestClosed.id, status: 'CLOSED' },
+      data: {
+        status: 'APPROVED',
+        updatedAt: now,
+        expiredAt: futureExpiry,
+      },
+    });
+  },
 };

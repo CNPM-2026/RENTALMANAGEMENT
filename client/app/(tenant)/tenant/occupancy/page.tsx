@@ -204,7 +204,7 @@ export default function TenantOccupancyPage() {
                 <span className="block text-[12px] text-[#74817b]">
                   Sức chứa tối đa của phòng: {selectedRoom.maxOccupants} người
                   {selectedRoom.waterRate !== null && selectedRoom.waterRate !== undefined
-                    ? ` · đơn giá nước ${selectedRoom.waterRate.toLocaleString("vi-VN")} đ/m³`
+                    ? ` · đơn giá nước ${selectedRoom.waterRate.toLocaleString("vi-VN")} ${selectedRoom.waterBillingType === "BY_METER" ? "đ/m³" : "đ/người/tháng"}`
                     : ""}
                 </span>
               )}

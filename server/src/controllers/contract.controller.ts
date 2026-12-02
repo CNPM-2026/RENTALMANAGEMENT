@@ -137,7 +137,7 @@ export const contractController = {
   confirmDepositRefund: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       const result = await contractLifecycleService.confirmDepositRefund(
-        req.user!.id,
+        lifecycleActor(req).id,
         String(req.params.requestId),
       );
       return res.status(200).json({

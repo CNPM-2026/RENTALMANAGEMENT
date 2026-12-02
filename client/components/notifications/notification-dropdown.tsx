@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useCurrentUserRole } from "@/hooks/use-current-user-role";
+import { useOptionalChat } from "@/context/chat-context";
+import { isMessagesRoute } from "@/lib/chat-popup";
 import {
   notificationBasePath,
   resolveNotificationTarget,
@@ -83,6 +85,7 @@ export function NotificationDropdown({
 }: NotificationDropdownProps) {
   const [open, setOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const chat = useOptionalChat();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   // Role lấy từ user đang đăng nhập — không dùng portal của trang hiện tại.
   const role = useCurrentUserRole();
@@ -174,9 +177,22 @@ export function NotificationDropdown({
                   <Link
                     key={notification.id}
                     href={target}
-                    onClick={() => {
+                    onClick={(event) => {
                       setOpen(false);
                       if (!notification.isRead) void markAsRead(notification.id);
+                      if (
+                        notification.type === "MESSAGE" &&
+                        notification.referenceId &&
+                        chat &&
+                        !isMessagesRoute(
+                          typeof window !== "undefined"
+                            ? window.location.pathname
+                            : null,
+                        )
+                      ) {
+                        event.preventDefault();
+                        void chat.openChat(notification.referenceId);
+                      }
                     }}
                     className={`flex gap-3 border-b border-[#f1f3f2] px-4 py-3 transition-colors hover:bg-[#f7faf8] ${
                       notification.isRead ? "bg-white" : "bg-[#fbfdfc]"

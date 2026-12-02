@@ -15,60 +15,22 @@ import { apiClient } from "@/lib/api";
 import { RentalRequest as ApiRentalRequest } from "@/types/models";
 import { useRouter } from "next/navigation";
 import { readFocusParam, scrollToFocus } from "@/lib/notification-focus";
-
-interface RentalRequest {
-  id: string;
-  contractId?: string;
-  roomTitle: string;
-  roomNumber: string;
-  roomAddress: string;
-  roomImage: string;
-  monthlyRent: number;
-  depositAmount: number;
-  contractSigned: boolean;
-  moveInDate: string;
-  leaseTermMonths: number;
-  occupantsCount: number;
-  landlordName: string;
-  landlordPhone: string;
-  landlordId: string;
-  status: "SUBMITTED" | "APPROVED" | "CONTRACT_READY" | "SIGNED" | "REJECTED";
-  currentStep: number; // 1 to 4
-  createdAt: string;
-}
+import {
+  filterRentalRequestCards,
+  MappedRentalRequestCard,
+  mapRentalRequestCards,
+  RentalRequestTab,
+} from "@/lib/rental-request-status";
 
 export default function TenantRentalRequestsPage() {
-  const [activeTab, setActiveTab] = React.useState<"ALL" | "PENDING" | "APPROVED" | "COMPLETED">("ALL");
-  const [requests, setRequests] = React.useState<RentalRequest[]>([]);
+  const [activeTab, setActiveTab] = React.useState<RentalRequestTab>("ALL");
+  const [requests, setRequests] = React.useState<MappedRentalRequestCard[]>([]);
   const router = useRouter();
   const [focusId, setFocusId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     Promise.all([apiClient.rentalRequests.getMine("tenant"), apiClient.contracts.getMyContracts("tenant")]).then(([items, contracts]) => {
-      setRequests((items as ApiRentalRequest[]).map((item) => {
-        const contract = contracts.find((candidate) => candidate.roomId === item.roomId && candidate.tenantId === item.tenantId);
-        const contractSigned = Boolean(contract?.tenantSignedAt);
-        return {
-        id: item.id,
-        contractId: contract?.id,
-        roomTitle: item.room?.property?.name ?? "Phòng thuê",
-        roomNumber: item.room?.roomNumber ?? "---",
-        roomAddress: item.room?.property?.address ?? "Chưa cập nhật địa chỉ",
-        roomImage: item.room?.property?.images?.[0]?.imageUrl ?? "/images/default-room.svg",
-        monthlyRent: item.room?.priceMonthly ?? 0,
-        depositAmount: item.room?.priceMonthly ?? 0,
-        moveInDate: item.moveInDate,
-        leaseTermMonths: item.leaseTermMonths,
-        occupantsCount: item.occupantsCount,
-        landlordName: item.tenant?.fullName ?? "Chủ trọ",
-        landlordPhone: item.tenant?.phone ?? "",
-        landlordId: item.landlordId,
-        status: item.status === "CANCELLED" ? "REJECTED" : item.status,
-        contractSigned,
-        currentStep: item.status === "SIGNED" || contractSigned ? 4 : item.status === "APPROVED" || item.status === "CONTRACT_READY" ? 3 : 1,
-        createdAt: item.createdAt,
-        };
-      }));
+      setRequests(mapRentalRequestCards(items as ApiRentalRequest[], contracts));
     }).catch(() => setRequests([]));
   }, []);
 
@@ -84,6 +46,8 @@ export default function TenantRentalRequestsPage() {
   }, [requests]);
 
   const handleHandoverConfirmation = async (requestId: string) => {
+    const target = requests.find((item) => item.id === requestId);
+    if (target?.isContractTerminated) return;
     try {
       await apiClient.rentalRequests.updateStatus(requestId, "SIGNED", "tenant");
       setRequests((current) => current.map((request) => request.id === requestId
@@ -94,12 +58,7 @@ export default function TenantRentalRequestsPage() {
     }
   };
 
-  const filteredRequests = requests.filter((r) => {
-    if (activeTab === "PENDING") return r.status === "SUBMITTED";
-    if (activeTab === "APPROVED") return r.status === "APPROVED" || r.status === "CONTRACT_READY";
-    if (activeTab === "COMPLETED") return r.status === "SIGNED";
-    return true;
-  });
+  const filteredRequests = filterRentalRequestCards(requests, activeTab);
 
   const stepsDef = [
     { stepNum: 1, label: "Gửi yêu cầu", desc: "Hồ sơ đã nộp" },
@@ -181,25 +140,33 @@ export default function TenantRentalRequestsPage() {
                     <h3 className="text-[16px] font-bold text-[#203c37]">
                       {req.roomTitle}
                     </h3>
-                    {req.status === "APPROVED" && (
-                      <Badge variant="success" size="sm">
-                        CHỦ TRỌ ĐÃ CHẤP THUẬN
-                      </Badge>
-                    )}
-                    {req.status === "CONTRACT_READY" && (
-                      <Badge variant="warning" size="sm">
-                        HỢP ĐỒNG CHỜ BẠN KÝ
-                      </Badge>
-                    )}
-                    {req.status === "SUBMITTED" && (
-                      <Badge variant="warning" size="sm">
-                        CHỜ DUYỆT HỒ SƠ
-                      </Badge>
-                    )}
-                    {req.status === "SIGNED" && (
+                    {req.isContractTerminated ? (
                       <Badge variant="neutral" size="sm">
-                        ĐÃ KÝ HỢP ĐỒNG
+                        HỢP ĐỒNG ĐÃ CHẤM DỨT
                       </Badge>
+                    ) : (
+                      <>
+                        {req.status === "APPROVED" && (
+                          <Badge variant="success" size="sm">
+                            CHỦ TRỌ ĐÃ CHẤP THUẬN
+                          </Badge>
+                        )}
+                        {req.status === "CONTRACT_READY" && (
+                          <Badge variant="warning" size="sm">
+                            HỢP ĐỒNG CHỜ BẠN KÝ
+                          </Badge>
+                        )}
+                        {req.status === "SUBMITTED" && (
+                          <Badge variant="warning" size="sm">
+                            CHỜ DUYỆT HỒ SƠ
+                          </Badge>
+                        )}
+                        {req.status === "SIGNED" && (
+                          <Badge variant="neutral" size="sm">
+                            ĐÃ KÝ HỢP ĐỒNG
+                          </Badge>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -224,25 +191,47 @@ export default function TenantRentalRequestsPage() {
                 </div>
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#e2e7e1] pt-4">
-                {(req.status === "APPROVED" || req.status === "CONTRACT_READY") && req.contractId && (
-                  <Link href={`/tenant/contracts/${req.contractId}`}>
+                {(req.status === "APPROVED" || req.status === "CONTRACT_READY" || req.isContractTerminated) && req.contractId && (
+                  req.isContractTerminated ? (
                     <Button
-                      variant="primary"
+                      variant="outline"
                       size="md"
-                      className="font-bold shadow-md"
-                      leftIcon={<FileCheck className="size-4" />}
+                      disabled
+                      className="!bg-gray-100 !text-gray-400 !border-gray-200 shadow-none cursor-not-allowed pointer-events-none"
+                      leftIcon={<FileCheck className="size-4 text-gray-400" />}
                     >
                       {req.contractSigned ? "Xem hợp đồng điện tử" : "Xem & Ký hợp đồng điện tử"}
                     </Button>
-                  </Link>
+                  ) : (
+                    <Link href={`/tenant/contracts/${req.contractId}`}>
+                      <Button
+                        variant="primary"
+                        size="md"
+                        className="font-bold shadow-md"
+                        leftIcon={<FileCheck className="size-4" />}
+                      >
+                        {req.contractSigned ? "Xem hợp đồng điện tử" : "Xem & Ký hợp đồng điện tử"}
+                      </Button>
+                    </Link>
+                  )
                 )}
 
-                {(req.status === "APPROVED" || req.status === "CONTRACT_READY") && req.contractId && req.contractSigned && (
+                {(req.status === "APPROVED" || req.status === "CONTRACT_READY") && req.contractId && (req.contractSigned || req.isContractTerminated) && (
                   <Button
                     variant="outline"
                     size="md"
-                    leftIcon={<CheckCircle2 className="size-4 text-[#15594f]" />}
-                    onClick={() => void handleHandoverConfirmation(req.id)}
+                    disabled={req.isContractTerminated}
+                    className={
+                      req.isContractTerminated
+                        ? "!bg-gray-100 !text-gray-400 !border-gray-200 shadow-none cursor-not-allowed pointer-events-none"
+                        : undefined
+                    }
+                    leftIcon={
+                      <CheckCircle2
+                        className={`size-4 ${req.isContractTerminated ? "text-gray-400" : "text-[#15594f]"}`}
+                      />
+                    }
+                    onClick={req.isContractTerminated ? undefined : () => void handleHandoverConfirmation(req.id)}
                   >
                     Xác nhận đã nhận bàn giao
                   </Button>
@@ -268,15 +257,18 @@ export default function TenantRentalRequestsPage() {
                 {/* Connecting Line */}
                 <div className="absolute left-8 right-8 top-4 h-0.5 bg-[#e2e7e1] -z-0" />
                 <div
-                  className="absolute left-8 top-4 h-0.5 bg-[#15594f] transition-all duration-300 -z-0"
+                  className={`absolute left-8 top-4 h-0.5 transition-all duration-300 -z-0 ${
+                    req.isContractTerminated ? "bg-gray-400" : "bg-[#15594f]"
+                  }`}
                   style={{
                     width: `${((req.currentStep - 1) / 3) * 100}%`,
+                    maxWidth: "calc(100% - 4rem)",
                   }}
                 />
 
                 {stepsDef.map((s) => {
-                  const isDone = req.status === "SIGNED" || s.stepNum < req.currentStep;
-                  const isCurrent = req.status !== "SIGNED" && s.stepNum === req.currentStep;
+                  const isDone = req.status === "SIGNED" || req.isContractTerminated || s.stepNum < req.currentStep;
+                  const isCurrent = req.status !== "SIGNED" && !req.isContractTerminated && s.stepNum === req.currentStep;
                   return (
                     <div
                       key={s.stepNum}
@@ -285,7 +277,9 @@ export default function TenantRentalRequestsPage() {
                       <div
                         className={`size-8 rounded-full flex items-center justify-center text-[12px] font-bold transition-colors ${
                           isDone
-                            ? "bg-[#15594f] text-white"
+                            ? req.isContractTerminated
+                              ? "bg-gray-400 text-white"
+                              : "bg-[#15594f] text-white"
                             : isCurrent
                             ? "bg-white text-[#15594f] ring-2 ring-[#15594f] font-extrabold"
                             : "bg-[#f7f6f2] text-[#74817b] border border-[#e2e7e1]"
@@ -297,7 +291,11 @@ export default function TenantRentalRequestsPage() {
                       <div className="space-y-0.5">
                         <p
                           className={`text-[12px] font-bold ${
-                            isCurrent || isDone ? "text-[#15594f]" : "text-[#74817b]"
+                            req.isContractTerminated
+                              ? "text-gray-500"
+                              : isCurrent || isDone
+                                ? "text-[#15594f]"
+                                : "text-[#74817b]"
                           }`}
                         >
                           {s.label}
