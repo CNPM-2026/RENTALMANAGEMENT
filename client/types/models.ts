@@ -227,6 +227,12 @@ export interface Amenity {
   iconUrl?: string | null;
 }
 
+export interface RoomType {
+  id: string;
+  name: string;
+  createdAt?: string;
+}
+
 export interface RoomAmenity {
   roomId: string;
   amenityId: string;
@@ -237,6 +243,7 @@ export interface Room {
   id: string;
   propertyId: string;
   roomNumber: string;
+  roomTypeId?: string | null;
   priceMonthly: number;
   priceYearly?: number | null;
   depositAmount: number;
@@ -256,6 +263,7 @@ export interface Room {
 
   // Relations
   property?: Property;
+  roomType?: RoomType | null;
   roomAmenities?: RoomAmenity[];
 }
 
@@ -1352,6 +1360,7 @@ export type UpdatePropertyPayload = Partial<CreatePropertyPayload>;
 // --- Room Endpoints ---
 export interface CreateRoomPayload {
   propertyId: string;
+  roomTypeId?: string;
   roomNumber: string;
   priceMonthly: number;
   priceYearly?: number;
@@ -1371,6 +1380,7 @@ export interface CreateRoomPayload {
 
 /** 🆕 Sửa phòng — mọi trường tuỳ chọn; `null` = xoá cấu hình phí. */
 export interface UpdateRoomPayload {
+  roomTypeId?: string | null;
   roomNumber?: string;
   priceMonthly?: number;
   priceYearly?: number | null;
@@ -1428,6 +1438,7 @@ export interface SearchPostsQuery {
   district?: string;
   ward?: string;
   amenityIds?: string[];
+  roomTypeId?: string;
   lat?: number;
   lng?: number;
   radius?: number;

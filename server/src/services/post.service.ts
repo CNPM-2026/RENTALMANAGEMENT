@@ -22,7 +22,7 @@ export const postService = {
             },
           },
         },
-        room: { include: { roomAmenities: { include: { amenity: true } } } },
+        room: { include: { roomType: true, roomAmenities: { include: { amenity: true } } } },
       },
     });
 
@@ -42,7 +42,7 @@ export const postService = {
               },
             },
           },
-          room: { include: { roomAmenities: { include: { amenity: true } } } },
+          room: { include: { roomType: true, roomAmenities: { include: { amenity: true } } } },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -247,7 +247,7 @@ export const postService = {
     // 4. Trả về post kèm ảnh
     return await prisma.post.findUnique({
       where: { id: post.id },
-      include: { images: true, room: true, property: true },
+      include: { images: true, room: { include: { roomType: true } }, property: true },
     });
   },
 
@@ -271,7 +271,7 @@ export const postService = {
         images: true,
         author: { select: { id: true, fullName: true, avatarUrl: true } },
         property: { select: { name: true, address: true, province: true, district: true } },
-        room: { include: { roomAmenities: { include: { amenity: true } } } }
+        room: { include: { roomType: true, roomAmenities: { include: { amenity: true } } } }
       },
       orderBy: { createdAt: 'desc' },
       ...(skip !== undefined && { skip }),
@@ -280,7 +280,7 @@ export const postService = {
   },
   searchPosts: async (query: any) => {
     const { 
-      keyword, minPrice, maxPrice, minArea, maxArea, 
+      keyword, minPrice, maxPrice, minArea, maxArea, roomTypeId,
       province, district, ward, amenityIds, 
       lat, lng, radius, sortBy, page, limit 
     } = query;
@@ -314,15 +314,23 @@ export const postService = {
       };
     }
 
+    const roomConditions: Prisma.RoomWhereInput = {};
+
     // Lọc theo Giá & Diện tích (Thông qua Room)
     if (minPrice || maxPrice || minArea || maxArea) {
-      whereClause.room = {
+      Object.assign(roomConditions, {
         status: 'AVAILABLE',
         ...(minPrice && { priceMonthly: { gte: minPrice } }),
         ...(maxPrice && { priceMonthly: { lte: maxPrice } }),
         ...(minArea && { area: { gte: minArea } }),
         ...(maxArea && { area: { lte: maxArea } }),
-      };
+      });
+    }
+    if (roomTypeId) {
+      roomConditions.roomTypeId = roomTypeId;
+    }
+    if (Object.keys(roomConditions).length > 0) {
+      whereClause.room = roomConditions;
     }
 
     // Lọc theo Tiện ích (Phải có TẤT CẢ các tiện ích được chọn)
@@ -381,7 +389,7 @@ export const postService = {
         images: true,
         author: { select: { id: true, fullName: true, avatarUrl: true, phone: true } },
         property: { select: { name: true, address: true, province: true, district: true, latitude: true, longitude: true } },
-        room: { include: { roomAmenities: { include: { amenity: true } } } }
+        room: { include: { roomType: true, roomAmenities: { include: { amenity: true } } } }
       },
       orderBy,
       skip,
@@ -402,7 +410,7 @@ export const postService = {
   getMyPosts: async (authorId: string) => {
     return await prisma.post.findMany({
       where: { authorId },
-      include: { images: true, room: true, property: true },
+      include: { images: true, room: { include: { roomType: true } }, property: true },
       orderBy: { createdAt: 'desc' }
     });
   },

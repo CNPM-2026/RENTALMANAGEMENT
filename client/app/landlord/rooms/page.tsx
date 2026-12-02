@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus, DoorOpen, Search, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { apiClient } from "@/lib/api";
-import { Amenity, Property, Room, RoomStatus } from "@/types/models";
+import { Amenity, Property, Room, RoomStatus, RoomType } from "@/types/models";
 import { RoomFormMode, RoomFormModal } from "@/components/landlord/room-form-modal";
 
 const STATUS_CONFIG: Record<RoomStatus, { label: string; bg: string; text: string; icon: React.ComponentType<{ className?: string }> }> = {
@@ -33,10 +33,16 @@ function LandlordRoomsContent() {
   const [editingRoom, setEditingRoom] = React.useState<Room | null>(null);
   const [verifiedOccupants, setVerifiedOccupants] = React.useState<number | null>(null);
   const [amenities, setAmenities] = React.useState<Amenity[]>([]);
+  const [roomTypes, setRoomTypes] = React.useState<RoomType[]>([]);
   const [createError, setCreateError] = React.useState("");
 
   React.useEffect(() => {
     apiClient.rooms.getAllAmenities().then((data) => setAmenities(data ?? [])).catch(() => setAmenities([]));
+    apiClient.rooms.getAllRoomTypes()
+      .then((data) => setRoomTypes(data ?? []))
+      .catch((error) => {
+        setCreateError(error instanceof Error ? error.message : "Không thể tải danh sách loại phòng.");
+      });
     apiClient.properties
       .getMyProperties()
       .then((props) => {
@@ -156,6 +162,7 @@ function LandlordRoomsContent() {
         propertyId={selectedPropertyId}
         room={editingRoom}
         amenities={amenities}
+        roomTypes={roomTypes}
         verifiedOccupants={verifiedOccupants}
         onClose={() => setIsFormOpen(false)}
         onSaved={handleSaved}
@@ -233,6 +240,9 @@ function LandlordRoomsContent() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="text-[18px] font-bold text-[#203c37]">Phòng {room.roomNumber}</span>
+                      <span className="rounded-[6px] bg-[#eaf2ed] px-2 py-0.5 text-[11px] font-medium text-[#15594f]">
+                        {room.roomType?.name || "Nhà trọ"}
+                      </span>
                       {room.floor !== null && room.floor !== undefined && (
                         <span className="text-[11px] font-medium bg-[#eef3f0] text-[#15594f] px-2 py-0.5 rounded-[6px]">
                           Tầng {room.floor}

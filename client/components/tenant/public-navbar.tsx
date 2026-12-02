@@ -386,7 +386,7 @@ export function PublicNavbar({
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-[#e2e7e1] px-6 py-4 space-y-3 animate-in slide-in-from-top-2 duration-150">
+        <div className="xl:hidden bg-white border-b border-[#e2e7e1] px-6 py-4 space-y-3 animate-in slide-in-from-top-2 duration-150">
           <div className="space-y-1">
             {navLinks.map((item) => (
               <Link
@@ -428,6 +428,36 @@ export function PublicNavbar({
                 <User className="size-4" />
                 <span>Vào không gian cá nhân</span>
               </Link>
+              {(currentUser.role === "LANDLORD" || hasLandlordWorkspace) && (
+                <Link
+                  href="/landlord/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 text-[14px] font-semibold text-[#15594f]"
+                >
+                  <Home className="size-4" />
+                  <span>{currentUser.role === "LANDLORD" ? "Không gian chủ trọ" : "Không gian được phân quyền"}</span>
+                </Link>
+              )}
+              {currentUser.role === "ADMIN" && (
+                <Link
+                  href="/admin/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 text-[14px] font-semibold text-[#15594f]"
+                >
+                  <ShieldCheck className="size-4" />
+                  <span>Không gian quản trị</span>
+                </Link>
+              )}
+              {currentUser.role === "STAFF" && (
+                <Link
+                  href="/staff/tasks"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2 text-[14px] font-semibold text-[#15594f]"
+                >
+                  <Users className="size-4" />
+                  <span>Không gian thợ</span>
+                </Link>
+              )}
               <Link
                 href="/tenant/messages"
                 onClick={() => setMobileMenuOpen(false)}

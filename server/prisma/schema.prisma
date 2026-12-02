@@ -395,6 +395,7 @@ model PropertyImage {
 model Room {
   id                    String                     @id @default(uuid())
   propertyId            String                     @map("property_id")
+  roomTypeId            String?                    @map("room_type_id")
   roomNumber            String                     @map("room_number")
   priceMonthly          Decimal                    @map("price_monthly") @db.Decimal(10, 2)
   priceYearly           Decimal?                   @map("price_yearly") @db.Decimal(10, 2)
@@ -421,6 +422,7 @@ model Room {
   posts                 Post[]
   rentalRequests        RentalRequest[]
   roomAmenities         RoomAmenity[]
+  roomType              RoomType?                  @relation(fields: [roomTypeId], references: [id], onDelete: SetNull)
   occupancyDeclarations RoomOccupancyDeclaration[]
   roommateInvitations   RoommateInvitation[]
   property              Property                   @relation(fields: [propertyId], references: [id], onDelete: Cascade)
@@ -438,6 +440,15 @@ model Amenity {
   rooms      RoomAmenity[]
 
   @@map("amenities")
+}
+
+model RoomType {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  rooms     Room[]
+
+  @@map("room_types")
 }
 
 model RoomAmenity {

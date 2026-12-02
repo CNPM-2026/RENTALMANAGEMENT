@@ -25,11 +25,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiClient } from "@/lib/api";
+import { RoomType } from "@/types/models";
 
 type FeaturedRoom = {
   id: string;
   title: string;
   type: string;
+  roomTypeName?: string;
   area: number;
   floor: number;
   hasBalcony: boolean;
@@ -72,9 +74,24 @@ export default function TenantHomePage() {
   ];
 
   const [featuredRooms, setFeaturedRooms] = React.useState<FeaturedRoom[]>([]);
+  const [roomTypes, setRoomTypes] = React.useState<RoomType[]>([]);
   const [neighborhoods, setNeighborhoods] = React.useState<FeaturedNeighborhood[]>([]);
   const [neighborhoodsLoading, setNeighborhoodsLoading] = React.useState(true);
   const [neighborhoodsError, setNeighborhoodsError] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    apiClient.rooms.getAllRoomTypes()
+      .then((items) => {
+        if (active) setRoomTypes(items);
+      })
+      .catch(() => {
+        if (active) setRoomTypes([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     apiClient.posts.getApproved({ postType: "RENT_OUT" })
@@ -83,6 +100,7 @@ export default function TenantHomePage() {
           id: post.id,
           title: post.title,
           type: post.room ? "ROOM" : "APARTMENT",
+          roomTypeName: post.room ? post.room.roomType?.name || "Nhà trọ" : undefined,
           area: post.room?.area ?? 0,
           floor: 0,
           hasBalcony: false,
@@ -271,6 +289,11 @@ export default function TenantHomePage() {
               <div className="absolute bottom-5 left-5 right-5 text-white space-y-1.5">
                 <p className="text-[11px] font-semibold text-[#eaf2ed] uppercase tracking-wider">{featuredRooms[0]?.address ?? "Đang cập nhật địa chỉ"}</p>
                 <h3 className="text-xl font-bold tracking-tight">{featuredRooms[0]?.title ?? "Chưa có tin đăng nổi bật"}</h3>
+                {featuredRooms[0]?.roomTypeName && (
+                  <span className="inline-flex rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                    {featuredRooms[0].roomTypeName}
+                  </span>
+                )}
                 <div className="flex items-center justify-between pt-2">
                   <span className="text-lg font-bold text-white">
                     {featuredRooms[0] ? `${formatCurrency(featuredRooms[0].price, { showUnit: false })} đ` : "—"}<span className="text-[13px] font-normal text-white/80">/tháng</span>
@@ -328,10 +351,10 @@ export default function TenantHomePage() {
                     className="w-full bg-transparent text-[13px] text-[#203c37] outline-none cursor-pointer"
                     defaultValue=""
                   >
-                    <option value="">Tất cả loại hình</option>
-                    <option value="ROOM">Phòng trọ gác lửng</option>
-                    <option value="STUDIO">Căn hộ mini</option>
-                    <option value="APARTMENT">Chung cư nguyên căn</option>
+                    <option value="">Tất cả loại phòng</option>
+                    {roomTypes.map((roomType) => (
+                      <option key={roomType.id} value={roomType.id}>{roomType.name}</option>
+                    ))}
                   </select>
                 </div>
               </div>
