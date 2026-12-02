@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/utils";
-import { FileCheck, Eye } from "lucide-react";
+import { FileCheck, Eye, Download } from "lucide-react";
 import { apiClient } from "@/lib/api";
+import { downloadContractPdf } from "@/lib/contract-pdf";
 import { Contract, ContractStatus } from "@/types/models";
 
 const labels: Record<ContractStatus, string> = {
@@ -18,10 +19,24 @@ const labels: Record<ContractStatus, string> = {
 export default function TenantContractsPage() {
   const [contracts, setContracts] = React.useState<Contract[]>([]);
   const [error, setError] = React.useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     apiClient.contracts.getMyContracts("tenant").then(setContracts).catch(() => setError("Không tải được danh sách hợp đồng."));
   }, []);
+
+  const handleDownload = async (contract: Contract) => {
+    if (downloadingId) return;
+    setDownloadingId(contract.id);
+    setError(null);
+    try {
+      await downloadContractPdf(contract);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể tải bản PDF hợp đồng.");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   return <div className="space-y-6">
     <div><p className="text-[12px] text-[#74817b]">Tài khoản</p><h1 className="text-[26px] font-semibold text-[#203c37]">Hợp đồng của tôi</h1><p className="text-[14px] text-[#74817b]">Theo dõi hợp đồng thuê phòng và trạng thái ký.</p></div>
@@ -56,9 +71,20 @@ export default function TenantContractsPage() {
                   </td>
                   <td className="p-4">{labels[contract.status]}</td>
                   <td className="p-4 text-right">
-                    <Link href={`/tenant/contracts/${contract.id}`} className="inline-flex items-center gap-1 text-[#15594f] font-semibold">
-                      <Eye className="size-4" /> Xem
-                    </Link>
+                    <div className="inline-flex items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={downloadingId === contract.id}
+                        onClick={() => void handleDownload(contract)}
+                        className="inline-flex items-center gap-1 text-[#203c37] hover:text-[#15594f] font-semibold disabled:opacity-50 cursor-pointer"
+                      >
+                        <Download className="size-4" />
+                        <span>{downloadingId === contract.id ? "Đang xuất..." : "Tải PDF"}</span>
+                      </button>
+                      <Link href={`/tenant/contracts/${contract.id}`} className="inline-flex items-center gap-1 text-[#15594f] font-semibold hover:underline">
+                        <Eye className="size-4" /> Xem
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}
