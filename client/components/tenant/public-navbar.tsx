@@ -90,7 +90,7 @@ export function PublicNavbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full h-16 md:h-[88px] bg-white border-b border-[#e2e7e1] transition-all">
+    <header className="sticky top-0 z-40 w-full h-14 sm:h-16 xl:h-[88px] bg-white border-b border-[#e2e7e1] transition-all">
       <div className="max-w-[1440px] mx-auto h-full px-3 sm:px-6 lg:px-12 flex items-center justify-between">
         {/* Brand Block */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
@@ -114,7 +114,7 @@ export function PublicNavbar({
         </div>
 
         {/* Center Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+        <nav className="hidden xl:flex items-center gap-1 lg:gap-2">
           {navLinks.map((item) => {
             const isActive =
               item.href === "/"
@@ -139,7 +139,7 @@ export function PublicNavbar({
         </nav>
 
         {/* Right Action Area */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden xl:flex items-center gap-3">
           {currentUser ? (
             <div className="flex items-center gap-3">
               {/* Favorites shortcut */}
@@ -348,7 +348,7 @@ export function PublicNavbar({
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="md:hidden flex shrink-0 items-center gap-0 sm:gap-1">
+        <div className="xl:hidden flex shrink-0 items-center gap-0 sm:gap-1">
           {currentUser && (
             <>
               <TopbarChatButton className="size-8 sm:size-9" iconClassName="size-4.5 sm:size-5" />
@@ -361,24 +361,26 @@ export function PublicNavbar({
                 href="/tenant/profile"
                 title="Hồ sơ cá nhân"
                 aria-label="Hồ sơ cá nhân"
-                className="ml-0.5 hidden size-9 items-center justify-center sm:flex"
+                className="ml-0.5 inline-flex size-8 items-center justify-center sm:size-9"
               >
                 <Avatar
                   src={currentUser.avatar}
                   alt={currentUser.fullName || "Ảnh đại diện"}
-                  className="size-8 rounded-full border border-[#e2e7e1] object-cover"
+                  className="size-7 rounded-full border border-[#e2e7e1] object-cover sm:size-8"
                 />
               </Link>
             </>
           )}
           {isPortalRoute && <MobilePortalMenuButton />}
-          <button
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Menu"
-            className="inline-flex size-9 items-center justify-center rounded-[8px] text-[#203c37] hover:bg-[#f7f6f2]"
-          >
-            {mobileMenuOpen ? <X className="size-6" /> : <Menu className="size-6" />}
-          </button>
+          {!isPortalRoute && (
+            <button
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Menu"
+              className="inline-flex size-9 items-center justify-center rounded-[8px] text-[#203c37] hover:bg-[#f7f6f2]"
+            >
+              {mobileMenuOpen ? <X className="size-6" /> : <Menu className="size-6" />}
+            </button>
+          )}
         </div>
       </div>
 
