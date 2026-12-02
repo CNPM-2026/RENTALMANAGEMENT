@@ -30,7 +30,6 @@ import { RoomType } from "@/types/models";
 type FeaturedRoom = {
   id: string;
   title: string;
-  type: string;
   roomTypeName?: string;
   area: number;
   floor: number;
@@ -53,7 +52,7 @@ type FeaturedNeighborhood = {
 };
 
 export default function TenantHomePage() {
-  const [activeRoomTab, setActiveRoomTab] = React.useState("ALL");
+  const [activeRoomTab, setActiveRoomTab] = React.useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number | null>(0);
   const [savedFavorites, setSavedFavorites] = React.useState<string[]>([]);
 
@@ -99,7 +98,6 @@ export default function TenantHomePage() {
         setFeaturedRooms(posts.slice(0, 6).map((post) => ({
           id: post.id,
           title: post.title,
-          type: post.room ? "ROOM" : "APARTMENT",
           roomTypeName: post.room ? post.room.roomType?.name || "Nhà trọ" : undefined,
           area: post.room?.area ?? 0,
           floor: 0,
@@ -205,9 +203,15 @@ export default function TenantHomePage() {
   ];
 
   const filteredRooms =
-    activeRoomTab === "ALL"
+    activeRoomTab === null
       ? featuredRooms
-      : featuredRooms.filter((r) => r.type === activeRoomTab);
+      : featuredRooms.filter((room) => room.roomTypeName === activeRoomTab);
+  const availableRoomTypes = [...new Set(
+    featuredRooms
+      .map((room) => room.roomTypeName)
+      .filter((name): name is string => Boolean(name)),
+  )].sort((a, b) => a.localeCompare(b, "vi"));
+  const visibleFeaturedRooms = filteredRooms.slice(0, 6);
 
   return (
     <div className="w-full flex flex-col bg-[#f7f6f2] text-[#203c37]">
@@ -347,7 +351,7 @@ export default function TenantHomePage() {
                   <Home className="size-4 text-[#15594f] shrink-0" />
                   <select
                     id="roomType"
-                    name="type"
+                    name="roomTypeId"
                     className="w-full bg-transparent text-[13px] text-[#203c37] outline-none cursor-pointer"
                     defaultValue=""
                   >
@@ -448,16 +452,14 @@ export default function TenantHomePage() {
           {/* Category Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-[#e2e7e1]">
             {[
-              { id: "ALL", label: "Tất cả phòng" },
-              { id: "STUDIO", label: "Studio mini" },
-              { id: "ROOM", label: "Phòng gác lửng" },
-              { id: "APARTMENT", label: "Chung cư nguyên căn" },
+              { name: null, label: "Tất cả phòng" },
+              ...availableRoomTypes.map((name) => ({ name, label: name })),
             ].map((tab) => (
               <button
-                key={tab.id}
-                onClick={() => setActiveRoomTab(tab.id)}
+                key={tab.name ?? "all"}
+                onClick={() => setActiveRoomTab(tab.name)}
                 className={`px-4 py-2 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer ${
-                  activeRoomTab === tab.id
+                  activeRoomTab === tab.name
                     ? "bg-[#15594f] text-white shadow-xs"
                     : "bg-[#f7f6f2] text-[#74817b] hover:text-[#203c37]"
                 }`}
@@ -469,7 +471,7 @@ export default function TenantHomePage() {
 
           {/* Room Cards Grid (Figma Node 44:62092) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredRooms.map((room) => {
+            {visibleFeaturedRooms.map((room) => {
               const isFav = savedFavorites.includes(room.id);
               return (
                 <div
@@ -506,6 +508,11 @@ export default function TenantHomePage() {
                       <h3 className="text-[16px] font-semibold text-[#203c37] line-clamp-1 group-hover:text-[#15594f] transition-colors">
                         {room.title}
                       </h3>
+                      {room.roomTypeName && (
+                        <span className="inline-flex rounded-[5px] bg-[#eaf2ed] px-2 py-0.5 text-[11px] font-medium text-[#15594f]">
+                          {room.roomTypeName}
+                        </span>
+                      )}
                       <div className="flex items-center gap-1.5 text-[12px] text-[#74817b] line-clamp-1">
                         <MapPin className="size-3.5 shrink-0 text-[#15594f]" />
                         <span>{room.address}</span>
