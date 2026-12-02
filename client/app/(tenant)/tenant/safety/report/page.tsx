@@ -10,6 +10,7 @@ import {
   Lock,
   ChevronLeft,
   ImagePlus,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,10 @@ import { Card } from "@/components/ui/card";
 import { apiClient } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { ReportTargetType, DisputeCategory } from "@/types/models";
+
+const MAX_EVIDENCE_FILES = 5;
+const MAX_EVIDENCE_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_EVIDENCE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function SafetyReportViolationContent() {
   const router = useRouter();
@@ -33,10 +38,12 @@ function SafetyReportViolationContent() {
   const [violationCategory, setViolationCategory] = React.useState("FAKE_LISTING");
   const [reasonDescription, setReasonDescription] = React.useState("");
   const [contactInfo, setContactInfo] = React.useState("");
+  const [evidenceFiles, setEvidenceFiles] = React.useState<File[]>([]);
   const [isCommitted, setIsCommitted] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [submittedSuccess, setSubmittedSuccess] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const evidenceInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     // Điền sẵn kênh liên hệ đã khai (ưu tiên SĐT, sau đó email). Đây chỉ là gợi
@@ -74,6 +81,36 @@ function SafetyReportViolationContent() {
     },
   ];
 
+  const handleEvidenceSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (selectedFiles.length === 0) return;
+
+    if (evidenceFiles.length + selectedFiles.length > MAX_EVIDENCE_FILES) {
+      setErrorMessage(`Bạn chỉ có thể tải lên tối đa ${MAX_EVIDENCE_FILES} ảnh.`);
+      return;
+    }
+
+    const unsupportedFile = selectedFiles.find(
+      (file) => !ALLOWED_EVIDENCE_TYPES.has(file.type),
+    );
+    if (unsupportedFile) {
+      setErrorMessage("Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.");
+      return;
+    }
+
+    const oversizedFile = selectedFiles.find(
+      (file) => file.size > MAX_EVIDENCE_FILE_SIZE,
+    );
+    if (oversizedFile) {
+      setErrorMessage("Mỗi ảnh bằng chứng phải có dung lượng tối đa 5MB.");
+      return;
+    }
+
+    setEvidenceFiles((current) => [...current, ...selectedFiles]);
+    setErrorMessage(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reasonDescription.trim()) {
@@ -102,12 +139,24 @@ function SafetyReportViolationContent() {
         HARASSMENT: "HARASSMENT",
         OTHER: "OTHER",
       };
-      await apiClient.reports.create({
+      const payload = {
         targetType,
         targetId: targetIdentifier.trim(),
         category: categoryMap[violationCategory] ?? "OTHER",
         reason: `${reasonDescription.trim()} (URL: ${targetUrl || "Không có"}) (Liên hệ xác minh: ${contactInfo || "Không có"})`,
-      });
+      };
+
+      if (evidenceFiles.length > 0) {
+        const formData = new FormData();
+        formData.append("targetType", payload.targetType);
+        formData.append("targetId", payload.targetId);
+        formData.append("category", payload.category);
+        formData.append("reason", payload.reason);
+        evidenceFiles.forEach((file) => formData.append("images", file));
+        await apiClient.reports.create(formData);
+      } else {
+        await apiClient.reports.create(payload);
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Không thể gửi báo cáo. Vui lòng thử lại.");
       setIsSubmitting(false);
@@ -157,7 +206,7 @@ function SafetyReportViolationContent() {
           {/* Form Container (Figma 44:66830 - 788px) */}
           <div className="lg:col-span-8">
             <form onSubmit={handleSubmit} className="space-y-6">
-              <Card className="border border-[#e2e7e1] bg-white rounded-[12px] p-6 shadow-sm space-y-5">
+              <Card className="border border-[#e2e7e1] bg-white rounded-[12px] p-4 sm:p-6 shadow-sm space-y-5">
                 <h3 className="text-[18px] font-bold text-[#203c37]">Thông tin đối tượng và nội dung vi phạm</h3>
 
                 {errorMessage && (
@@ -172,7 +221,7 @@ function SafetyReportViolationContent() {
                   <label className="block text-[13px] font-medium text-[#203c37]">
                     Loại đối tượng vi phạm <span className="text-red-500">*</span>
                   </label>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <button
                       type="button"
                       onClick={() => setTargetType("POST")}
@@ -281,11 +330,54 @@ function SafetyReportViolationContent() {
                   <label className="block text-[13px] font-medium text-[#203c37]">
                     Hình ảnh chụp màn hình tin nhắn / chuyển khoản (Nếu có)
                   </label>
-                  <div className="border-2 border-dashed border-[#e2e7e1] rounded-[8px] p-5 text-center hover:bg-[#f7f6f2] transition-colors cursor-pointer space-y-1">
+                  <input
+                    ref={evidenceInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="sr-only"
+                    onChange={handleEvidenceSelection}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => evidenceInputRef.current?.click()}
+                    disabled={evidenceFiles.length >= MAX_EVIDENCE_FILES || isSubmitting}
+                    className="flex min-h-32 w-full touch-manipulation select-none flex-col items-center justify-center gap-1 rounded-[8px] border-2 border-dashed border-[#e2e7e1] px-4 py-5 text-center transition-colors hover:bg-[#f7f6f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15594f] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
                     <ImagePlus className="size-6 text-[#15594f] mx-auto" />
                     <p className="text-[13px] font-semibold text-[#203c37]">Tải ảnh chụp màn hình bằng chứng</p>
-                    <p className="text-[11px] text-[#74817b]">PNG, JPG dung lượng tối đa 10MB</p>
-                  </div>
+                    <p className="text-[11px] text-[#74817b]">JPG, PNG, WEBP · tối đa 5 ảnh, mỗi ảnh 5MB</p>
+                  </button>
+                  {evidenceFiles.length > 0 && (
+                    <ul className="space-y-2 pt-1">
+                      {evidenceFiles.map((file, index) => (
+                        <li
+                          key={`${file.name}-${file.lastModified}-${index}`}
+                          className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-[#e2e7e1] bg-[#f8faf9] px-3 py-2"
+                        >
+                          <span className="min-w-0 truncate text-xs text-[#203c37]">
+                            {file.name}
+                            <span className="ml-1 text-[#74817b]">
+                              ({(file.size / (1024 * 1024)).toFixed(1)} MB)
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Xóa ảnh ${file.name}`}
+                            onClick={() => {
+                              setEvidenceFiles((current) =>
+                                current.filter((_, fileIndex) => fileIndex !== index),
+                              );
+                              setErrorMessage(null);
+                            }}
+                            className="flex size-10 shrink-0 touch-manipulation items-center justify-center rounded-full text-[#74817b] hover:bg-white hover:text-[#a4422c]"
+                          >
+                            <X className="size-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 {/* Legal Commitment Checkbox (Figma 44:66870) */}
@@ -304,7 +396,7 @@ function SafetyReportViolationContent() {
                 </div>
 
                 {/* Action Buttons (Figma 44:66874) */}
-                <div className="flex justify-end gap-3 pt-4 border-t border-[#e2e7e1]">
+                <div className="flex flex-col-reverse justify-end gap-3 pt-4 border-t border-[#e2e7e1] sm:flex-row">
                   <Button type="button" variant="outline" onClick={() => router.back()}>
                     Hủy bỏ
                   </Button>
