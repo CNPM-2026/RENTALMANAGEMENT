@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNotifications } from "@/hooks/use-notifications";
+import { ResponsiveSidebar } from "@/components/ui/responsive-portal-navigation";
 
 interface PortalSidebarProps {
   onLogout?: () => void;
@@ -83,7 +84,10 @@ export function PortalSidebar({ onLogout }: PortalSidebarProps) {
   ];
 
   return (
-    <aside className="w-[236px] shrink-0 min-h-[calc(100vh-88px)] bg-white border-r border-[#e2e7e1] flex flex-col justify-between py-6 px-3">
+    <ResponsiveSidebar
+      title="Không gian cá nhân"
+      className="w-[236px] shrink-0 min-h-[calc(100vh-88px)] bg-white border-r border-[#e2e7e1] flex-col justify-between py-6 px-3"
+    >
       <div className="space-y-6">
         {/* Section Header */}
         <div className="px-3">
@@ -185,6 +189,6 @@ export function PortalSidebar({ onLogout }: PortalSidebarProps) {
           </Link>
         </div>
       </div>
-    </aside>
+    </ResponsiveSidebar>
   );
 }

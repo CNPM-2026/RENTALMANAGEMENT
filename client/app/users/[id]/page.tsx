@@ -66,7 +66,7 @@ function PublicUserProfileContent() {
 
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-[900px] items-center gap-2 p-8 text-sm text-[#74817b]">
+      <div className="mx-auto flex max-w-[900px] items-center gap-2 p-4 text-sm text-[#74817b] sm:p-8">
         <Loader2 className="size-4 animate-spin" /> Đang tải hồ sơ...
       </div>
     );
@@ -74,7 +74,7 @@ function PublicUserProfileContent() {
 
   if (error || !profile) {
     return (
-      <div className="mx-auto max-w-[900px] space-y-4 p-8">
+      <div className="mx-auto max-w-[900px] space-y-4 p-4 sm:p-8">
         <button type="button" onClick={() => router.back()} className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#15594f]">
           <ArrowLeft className="size-4" /> Quay lại
         </button>
@@ -99,7 +99,7 @@ function PublicUserProfileContent() {
           <ArrowLeft className="size-4" /> Quay lại
         </button>
 
-        <section className="rounded-[14px] border border-[#e2e7e1] bg-white p-6 shadow-xs">
+        <section className="rounded-[14px] border border-[#e2e7e1] bg-white p-4 shadow-xs sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
             {profile.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -242,7 +242,7 @@ export default function PublicUserProfilePage() {
   return (
     <React.Suspense
       fallback={
-        <div className="mx-auto max-w-[900px] p-8 text-sm text-[#74817b]">Đang tải hồ sơ...</div>
+        <div className="mx-auto max-w-[900px] p-4 text-sm text-[#74817b] sm:p-8">Đang tải hồ sơ...</div>
       }
     >
       <PublicUserProfileContent />

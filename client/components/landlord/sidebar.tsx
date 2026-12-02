@@ -31,6 +31,7 @@ import { apiClient } from "@/lib/api";
 import { useLandlordAccess } from "@/context/landlord-access-context";
 import { landlordRuleForPath, type LandlordRouteRule } from "@/lib/landlord-permissions";
 import { Property } from "@/types/models";
+import { ResponsiveSidebar } from "@/components/ui/responsive-portal-navigation";
 
 const ALLOWED_FOR_MEMBER = (rule: LandlordRouteRule, permissions: string[]) =>
   rule === null || (rule !== "LANDLORD_ONLY" && permissions.includes(rule));
@@ -110,7 +111,10 @@ export function LandlordSidebar() {
   ];
 
   return (
-    <aside className="w-[224px] shrink-0 min-h-screen bg-white border-r border-[#e2e7e1] flex flex-col justify-between py-6 px-3">
+    <ResponsiveSidebar
+      title="Không gian chủ trọ"
+      className="w-[224px] shrink-0 min-h-screen bg-white border-r border-[#e2e7e1] flex-col justify-between py-6 px-3"
+    >
       <div className="space-y-4">
         {/* Brand Block */}
         <div className="px-2 pb-2">
@@ -237,6 +241,6 @@ export function LandlordSidebar() {
           </Link>
         </div>
       </div>
-    </aside>
+    </ResponsiveSidebar>
   );
 }

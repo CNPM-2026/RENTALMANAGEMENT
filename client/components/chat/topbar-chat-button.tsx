@@ -70,7 +70,7 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
 
       {/* Facebook-style Messenger Dropdown Popover */}
       {dropdownOpen && (
-        <div className="absolute right-0 mt-2 w-[340px] sm:w-[360px] bg-white rounded-2xl border border-[#e2e7e1] shadow-[0_12px_40px_rgba(32,60,55,0.14)] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-[min(340px,calc(100vw-1rem))] sm:w-[360px] bg-white rounded-2xl border border-[#e2e7e1] shadow-[0_12px_40px_rgba(32,60,55,0.14)] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
           <div className="p-3.5 pb-2 border-b border-[#eef3ef] space-y-2.5">
             <div className="flex items-center justify-between">

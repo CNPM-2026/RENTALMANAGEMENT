@@ -41,6 +41,15 @@ type FeaturedRoom = {
   rating: number;
 };
 
+type FeaturedNeighborhood = {
+  id: string;
+  name: string;
+  count: number;
+  province: string;
+  image: string;
+  href: string;
+};
+
 export default function TenantHomePage() {
   const [activeRoomTab, setActiveRoomTab] = React.useState("ALL");
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number | null>(0);
@@ -63,52 +72,79 @@ export default function TenantHomePage() {
   ];
 
   const [featuredRooms, setFeaturedRooms] = React.useState<FeaturedRoom[]>([]);
+  const [neighborhoods, setNeighborhoods] = React.useState<FeaturedNeighborhood[]>([]);
+  const [neighborhoodsLoading, setNeighborhoodsLoading] = React.useState(true);
+  const [neighborhoodsError, setNeighborhoodsError] = React.useState(false);
 
   React.useEffect(() => {
     apiClient.posts.getApproved({ postType: "RENT_OUT" })
-      .then((posts) => setFeaturedRooms(posts.slice(0, 6).map((post) => ({
-        id: post.id,
-        title: post.title,
-        type: post.room ? "ROOM" : "APARTMENT",
-        area: post.room?.area ?? 0,
-        floor: 0,
-        hasBalcony: false,
-        address: post.property?.address ?? "Chưa cập nhật địa chỉ",
-        price: post.room?.priceMonthly ?? post.price ?? 0,
-        deposit: post.room?.priceMonthly ?? 0,
-        image: post.images?.find((image) => image.isPrimary)?.imageUrl ?? post.images?.[0]?.imageUrl ?? "/images/default-room.svg",
-        badge: "ĐANG CHO THUÊ",
-        rating: 0,
-      }))))
-      .catch(() => setFeaturedRooms([]));
-  }, []);
+      .then((posts) => {
+        setFeaturedRooms(posts.slice(0, 6).map((post) => ({
+          id: post.id,
+          title: post.title,
+          type: post.room ? "ROOM" : "APARTMENT",
+          area: post.room?.area ?? 0,
+          floor: 0,
+          hasBalcony: false,
+          address: post.property?.address ?? "Chưa cập nhật địa chỉ",
+          price: post.room?.priceMonthly ?? post.price ?? 0,
+          deposit: post.room?.priceMonthly ?? 0,
+          image: post.images?.find((image) => image.isPrimary)?.imageUrl ?? post.images?.[0]?.imageUrl ?? "/images/default-room.svg",
+          badge: "ĐANG CHO THUÊ",
+          rating: 0,
+        })));
 
-  const neighborhoods = [
-    {
-      id: "binh-thanh",
-      name: "Quận Bình Thạnh",
-      count: "120+ phòng trống",
-      desc: "Gần cụm ĐH Ngoại thương, HUTECH, UEF. Đi Quận 1 chỉ 5 phút.",
-      image: "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=600&q=80",
-      href: "/rooms?location=Bình+Thạnh",
-    },
-    {
-      id: "quan-1",
-      name: "Quận 1 — Trung Tâm",
-      count: "45+ phòng trống",
-      desc: "Trung tâm tài chính sầm uất, nhịp sống sôi động, tiện nghi đầy đủ.",
-      image: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80",
-      href: "/rooms?location=Quận+1",
-    },
-    {
-      id: "thu-duc",
-      name: "TP. Thủ Đức",
-      count: "210+ phòng trống",
-      desc: "Không gian thoáng đãng, gần Làng Đại học & Khu Công Nghệ Cao.",
-      image: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=600&q=80",
-      href: "/rooms?location=Thủ+Đức",
-    },
-  ];
+        const byDistrict = new Map<string, {
+          district: string;
+          province: string;
+          count: number;
+          image: string;
+        }>();
+        for (const post of posts) {
+          const district = post.property?.district?.trim();
+          if (!district) continue;
+
+          const key = district.toLocaleLowerCase("vi-VN");
+          const existing = byDistrict.get(key);
+          if (existing) {
+            existing.count += 1;
+            continue;
+          }
+
+          byDistrict.set(key, {
+            district,
+            province: post.property?.province?.trim() ?? "",
+            count: 1,
+            image:
+              post.images?.find((image) => image.isPrimary)?.imageUrl ??
+              post.images?.[0]?.imageUrl ??
+              "/images/default-room.svg",
+          });
+        }
+
+        setNeighborhoods(
+          [...byDistrict.entries()]
+            .map(([id, area]) => ({
+              id,
+              name: area.district,
+              count: area.count,
+              province: area.province,
+              image: area.image,
+              href: `/rooms?district=${encodeURIComponent(area.district)}`,
+            }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 3)
+        );
+        setNeighborhoodsLoading(false);
+        setNeighborhoodsError(false);
+      })
+      .catch(() => {
+        setFeaturedRooms([]);
+        setNeighborhoods([]);
+        setNeighborhoodsLoading(false);
+        setNeighborhoodsError(true);
+      });
+  }, []);
 
   const steps = [
     {
@@ -503,41 +539,55 @@ export default function TenantHomePage() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {neighborhoods.map((n) => (
-              <Link
-                key={n.id}
-                href={n.href}
-                className="bg-white border border-[#e2e7e1] rounded-[14px] overflow-hidden shadow-xs hover:shadow-md hover:border-[#15594f]/50 transition-all flex flex-col group"
-              >
-                <div className="relative w-full h-[180px] overflow-hidden">
-                  <img
-                    src={n.image}
-                    alt={n.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute top-3 right-3">
-                    <span className="px-2.5 py-1 rounded-[100px] bg-white/90 text-[#15594f] text-[11px] font-semibold shadow-xs">
-                      {n.count}
+          {neighborhoodsError ? (
+            <p role="alert" className="text-sm text-red-700">
+              Không tải được dữ liệu khu vực. Vui lòng thử lại sau.
+            </p>
+          ) : neighborhoodsLoading ? (
+            <p className="text-sm text-[#74817b]">Đang tải dữ liệu khu vực...</p>
+          ) : neighborhoods.length === 0 ? (
+            <p className="text-sm text-[#74817b]">
+              Chưa có tin cho thuê đang mở để hiển thị khu vực.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {neighborhoods.map((n) => (
+                <Link
+                  key={n.id}
+                  href={n.href}
+                  className="bg-white border border-[#e2e7e1] rounded-[14px] overflow-hidden shadow-xs hover:shadow-md hover:border-[#15594f]/50 transition-all flex flex-col group"
+                >
+                  <div className="relative w-full h-[180px] overflow-hidden">
+                    <img
+                      src={n.image}
+                      alt={n.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <div className="absolute top-3 right-3">
+                      <span className="px-2.5 py-1 rounded-[100px] bg-white/90 text-[#15594f] text-[11px] font-semibold shadow-xs">
+                        {n.count} tin đang mở
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-5 space-y-1.5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3 className="text-lg font-bold text-[#203c37] group-hover:text-[#15594f] transition-colors">
+                        {n.name}
+                      </h3>
+                      <p className="text-[13px] text-[#74817b] mt-1 leading-relaxed">
+                        {n.province
+                          ? `Tin cho thuê đã duyệt tại ${n.name}, ${n.province}.`
+                          : `Tin cho thuê đã duyệt tại ${n.name}.`}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#15594f] pt-2">
+                      Khám phá phòng ngay <ChevronRight className="size-4" />
                     </span>
                   </div>
-                </div>
-                <div className="p-5 space-y-1.5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="text-lg font-bold text-[#203c37] group-hover:text-[#15594f] transition-colors">
-                      {n.name}
-                    </h3>
-                    <p className="text-[13px] text-[#74817b] mt-1 leading-relaxed">
-                      {n.desc}
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#15594f] pt-2">
-                    Khám phá phòng ngay <ChevronRight className="size-4" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

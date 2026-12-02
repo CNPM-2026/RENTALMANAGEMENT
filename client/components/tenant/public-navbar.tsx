@@ -27,6 +27,7 @@ import { apiClient } from "@/lib/api";
 import { getUserActivityStatus, setUserActivityStatus, AUTH_CHANGE_EVENT } from "@/lib/auth";
 import { NotificationDropdown } from "@/components/notifications/notification-dropdown";
 import { TopbarChatButton } from "@/components/chat/topbar-chat-button";
+import { MobilePortalMenuButton } from "@/components/ui/responsive-portal-navigation";
 
 interface PublicNavbarProps {
   currentUser?: {
@@ -37,11 +38,13 @@ interface PublicNavbarProps {
     avatar?: string;
   } | null;
   onLogout?: () => void;
+  isPortalRoute?: boolean;
 }
 
 export function PublicNavbar({
   currentUser,
   onLogout,
+  isPortalRoute = false,
 }: PublicNavbarProps) {
   const pathname = usePathname();
   const currentPath = pathname ?? "";
@@ -87,19 +90,19 @@ export function PublicNavbar({
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full h-[88px] bg-white border-b border-[#e2e7e1] transition-all">
-      <div className="max-w-[1440px] mx-auto h-full px-6 lg:px-12 flex items-center justify-between">
+    <header className="sticky top-0 z-40 w-full h-16 md:h-[88px] bg-white border-b border-[#e2e7e1] transition-all">
+      <div className="max-w-[1440px] mx-auto h-full px-3 sm:px-6 lg:px-12 flex items-center justify-between">
         {/* Brand Block */}
-        <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="size-[38px] rounded-[10px] bg-[#15594f] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3 group">
+            <div className="size-8 shrink-0 rounded-[10px] bg-[#15594f] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105 sm:size-[38px]">
               <Home className="size-5" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-[22px] font-bold tracking-tight text-[#15594f] leading-none">
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-[16px] font-bold tracking-tight text-[#15594f] leading-none sm:text-[22px]">
                 5K-Rental Manager
               </span>
-              <span className="text-[10px] font-medium text-[#74817b] tracking-wider uppercase mt-1">
+              <span className="hidden text-[10px] font-medium text-[#74817b] tracking-wider uppercase mt-1 sm:flex">
                 Thuê trọ văn minh & thông minh
               </span>
             </div>
@@ -345,20 +348,20 @@ export function PublicNavbar({
         </div>
 
         {/* Mobile Hamburger Button */}
-        <div className="md:hidden flex items-center gap-1">
+        <div className="md:hidden flex shrink-0 items-center gap-0 sm:gap-1">
           {currentUser && (
             <>
-              <TopbarChatButton className="size-9" iconClassName="size-5" />
+              <TopbarChatButton className="size-8 sm:size-9" iconClassName="size-4.5 sm:size-5" />
               <NotificationDropdown
                 badgeMode="dot"
-                buttonClassName="relative flex size-9 items-center justify-center rounded-full text-[#74817b] hover:bg-[#f7f6f2] hover:text-[#15594f]"
-                iconClassName="size-5"
+                buttonClassName="relative flex size-8 sm:size-9 items-center justify-center rounded-full text-[#74817b] hover:bg-[#f7f6f2] hover:text-[#15594f]"
+                iconClassName="size-4.5 sm:size-5"
               />
               <Link
                 href="/tenant/profile"
                 title="Hồ sơ cá nhân"
                 aria-label="Hồ sơ cá nhân"
-                className="ml-0.5 flex size-9 items-center justify-center"
+                className="ml-0.5 hidden size-9 items-center justify-center sm:flex"
               >
                 <Avatar
                   src={currentUser.avatar}
@@ -368,10 +371,11 @@ export function PublicNavbar({
               </Link>
             </>
           )}
+          {isPortalRoute && <MobilePortalMenuButton />}
           <button
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Menu"
-            className="p-2 rounded-[8px] text-[#203c37] hover:bg-[#f7f6f2]"
+            className="inline-flex size-9 items-center justify-center rounded-[8px] text-[#203c37] hover:bg-[#f7f6f2]"
           >
             {mobileMenuOpen ? <X className="size-6" /> : <Menu className="size-6" />}
           </button>

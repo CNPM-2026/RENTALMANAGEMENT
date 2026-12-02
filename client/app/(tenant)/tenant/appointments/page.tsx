@@ -65,9 +65,14 @@ export default function TenantAppointmentsPage() {
     apiClient.appointments.getMyAppointments("tenant")
       .then((items) => setAppointments(items.map((item) => ({
         id: item.id,
-        roomTitle: item.room?.property?.name ?? "Phòng thuê",
-        roomAddress: item.room?.property?.address ?? "Chưa cập nhật địa chỉ",
-        roomImage: item.room?.property?.images?.[0]?.imageUrl ?? "/images/default-room.svg",
+        roomTitle: item.room?.property?.name ?? item.post?.property?.name ?? item.post?.title ?? "Phòng thuê",
+        roomAddress: item.room?.property?.address ?? item.post?.property?.address ?? "Chưa cập nhật địa chỉ",
+        roomImage:
+          item.room?.property?.images?.[0]?.imageUrl ??
+          item.post?.property?.images?.[0]?.imageUrl ??
+          item.post?.images?.find((image) => image.isPrimary)?.imageUrl ??
+          item.post?.images?.[0]?.imageUrl ??
+          "/images/default-room.svg",
         roomId: item.roomId ?? "",
         landlordName: item.landlord?.fullName ?? "Chủ trọ",
         landlordPhone: item.landlord?.phone ?? "",
@@ -170,8 +175,16 @@ export default function TenantAppointmentsPage() {
       });
       const items = await apiClient.appointments.getMyAppointments("tenant");
       setAppointments(items.map((item) => ({
-        id: item.id, roomTitle: item.room?.property?.name ?? "Phòng thuê", roomAddress: item.room?.property?.address ?? "Chưa cập nhật địa chỉ",
-        roomImage: item.room?.property?.images?.[0]?.imageUrl ?? "/images/default-room.svg", roomId: item.roomId ?? "",
+        id: item.id,
+        roomTitle: item.room?.property?.name ?? item.post?.property?.name ?? item.post?.title ?? "Phòng thuê",
+        roomAddress: item.room?.property?.address ?? item.post?.property?.address ?? "Chưa cập nhật địa chỉ",
+        roomImage:
+          item.room?.property?.images?.[0]?.imageUrl ??
+          item.post?.property?.images?.[0]?.imageUrl ??
+          item.post?.images?.find((image) => image.isPrimary)?.imageUrl ??
+          item.post?.images?.[0]?.imageUrl ??
+          "/images/default-room.svg",
+        roomId: item.roomId ?? "",
         landlordName: item.landlord?.fullName ?? "Chủ trọ", landlordPhone: item.landlord?.phone ?? "", appointmentTime: item.appointmentTime,
         dateStr: new Date(item.appointmentTime).toLocaleDateString("vi-VN"), timeSlot: new Date(item.appointmentTime).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
         status: item.status, note: item.note ?? "",

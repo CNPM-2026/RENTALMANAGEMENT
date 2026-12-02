@@ -130,6 +130,7 @@ export default function RoomsMapPage() {
   const [selectedRoomId, setSelectedRoomId] = React.useState<string>("");
   const [activeFilter, setActiveFilter] = React.useState<string>("ALL");
   const [zoomLevel, setZoomLevel] = React.useState<number>(100);
+  const [mobileView, setMobileView] = React.useState<"list" | "map">("map");
 
   React.useEffect(() => {
     apiClient.posts.getApproved().then((posts) => {
@@ -157,12 +158,12 @@ export default function RoomsMapPage() {
   const mapQuery = selectedRoom?.address ?? "Việt Nam";
 
   return (
-    <div className="w-full h-[calc(100vh-88px)] flex flex-col bg-[#f7f6f2] text-[#203c37] overflow-hidden">
+    <div className="flex h-[calc(100dvh-64px)] w-full flex-col overflow-hidden bg-[#f7f6f2] text-[#203c37] md:h-[calc(100dvh-88px)]">
       {/* =======================================================================
           1. TOP FILTER BAR STRIP (Figma Node 44:62982)
       ======================================================================== */}
-      <header className="h-[64px] bg-white border-b border-[#e2e7e1] px-6 flex items-center justify-between shrink-0 z-10 shadow-xs">
-        <div className="flex items-center gap-4">
+      <header className="z-10 flex shrink-0 flex-col gap-2 border-b border-[#e2e7e1] bg-white px-3 py-2 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:px-6 md:h-[64px]">
+        <div className="flex min-w-0 items-center gap-4">
           <nav className="hidden md:flex items-center gap-1.5 text-[12px] text-[#74817b]">
             <Link href="/" className="hover:text-[#15594f]">
               Trang chủ
@@ -174,7 +175,7 @@ export default function RoomsMapPage() {
           <div className="h-4 w-px bg-[#e2e7e1] hidden md:block" />
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
             {[
               { id: "ALL", label: "Tất cả mức giá" },
               { id: "UNDER_4M", label: "Dưới 4 triệu" },
@@ -184,7 +185,7 @@ export default function RoomsMapPage() {
               <button
                 key={f.id}
                 onClick={() => setActiveFilter(f.id)}
-                className={`px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
                   activeFilter === f.id
                     ? "bg-[#15594f] text-white shadow-xs"
                     : "bg-[#f7f6f2] text-[#74817b] hover:text-[#203c37] border border-[#e2e7e1]"
@@ -197,7 +198,30 @@ export default function RoomsMapPage() {
         </div>
 
         {/* Switch back to List View */}
-        <Link href="/rooms">
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <div className="flex items-center gap-1 rounded-lg border border-[#e2e7e1] p-1 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileView("list")}
+              aria-pressed={mobileView === "list"}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                mobileView === "list" ? "bg-[#15594f] text-white" : "text-[#74817b]"
+              }`}
+            >
+              Danh sách
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileView("map")}
+              aria-pressed={mobileView === "map"}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                mobileView === "map" ? "bg-[#15594f] text-white" : "text-[#74817b]"
+              }`}
+            >
+              Bản đồ
+            </button>
+          </div>
+          <Link href="/rooms" className="hidden md:block">
           <Button
             variant="outline"
             size="sm"
@@ -206,17 +230,18 @@ export default function RoomsMapPage() {
           >
             Xem dạng danh sách
           </Button>
-        </Link>
+          </Link>
+        </div>
       </header>
 
       {/* =======================================================================
           2. MAIN INTERACTIVE MAP SPLIT LAYOUT (Figma Node 44:62995)
       ======================================================================== */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* -------------------------------------------------------------------
             LEFT PANE: SCROLLABLE ROOM LIST (380px)
         -------------------------------------------------------------------- */}
-        <div className="w-[380px] bg-white border-r border-[#e2e7e1] flex flex-col shrink-0 overflow-y-auto">
+        <div className={`${mobileView === "list" ? "flex" : "hidden"} w-full shrink-0 flex-col overflow-y-auto bg-white md:flex md:w-[380px] md:border-r md:border-[#e2e7e1]`}>
           <div className="p-4 border-b border-[#e2e7e1] bg-[#f7f6f2]/50">
             <h2 className="text-[14px] font-bold text-[#203c37]">
               Phòng ở khu vực này ({rooms.length})
@@ -289,7 +314,7 @@ export default function RoomsMapPage() {
         {/* -------------------------------------------------------------------
             RIGHT PANE: INTERACTIVE MAP CANVAS WITH PRICE PINS (Figma 44:63046)
         -------------------------------------------------------------------- */}
-        <div className="flex-1 relative bg-[#eef1ed] overflow-hidden flex items-center justify-center select-none">
+        <div className={`${mobileView === "map" ? "flex" : "hidden"} relative min-w-0 flex-1 items-center justify-center overflow-hidden bg-[#eef1ed] select-none md:flex`}>
           {/* Map Controls */}
           <div className="absolute top-4 right-4 z-20 flex flex-col gap-1.5 bg-white p-1 rounded-[8px] border border-[#e2e7e1] shadow-md">
             <button
@@ -397,7 +422,7 @@ export default function RoomsMapPage() {
 
           {/* Active Room Floating Preview Card at Bottom Right */}
           {selectedRoom && (
-            <div className="absolute bottom-6 right-6 w-80 bg-white p-4 rounded-[14px] border border-[#e2e7e1] shadow-xl z-20 space-y-3 animate-in fade-in slide-in-from-bottom-3 duration-200">
+            <div className="absolute bottom-3 left-3 right-3 z-20 space-y-3 rounded-[14px] border border-[#e2e7e1] bg-white p-4 shadow-xl animate-in fade-in slide-in-from-bottom-3 duration-200 sm:bottom-6 sm:left-auto sm:right-6 sm:w-80">
               <div className="relative w-full h-36 rounded-[8px] overflow-hidden bg-gray-100">
                 <img
                   src={selectedRoom.image}

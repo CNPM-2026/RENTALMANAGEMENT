@@ -11,6 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { translateRole } from "@/lib/labels";
 import { NotificationDropdown } from "@/components/notifications/notification-dropdown";
 import { TopbarChatButton } from "@/components/chat/topbar-chat-button";
+import { MobilePortalMenuButton } from "@/components/ui/responsive-portal-navigation";
 
 export function AdminTopbar() {
   const pathname = usePathname();
@@ -66,9 +67,10 @@ export function AdminTopbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 w-full h-[72px] bg-white border-b border-[#e2e7e1] px-6 lg:px-8 flex items-center justify-between shrink-0">
+      <header className="sticky top-0 z-30 w-full h-14 sm:h-16 md:h-[72px] bg-white border-b border-[#e2e7e1] px-3 sm:px-4 md:px-6 lg:px-8 flex items-center justify-between shrink-0">
         {/* Left: Breadcrumbs */}
-        <div className="flex items-center gap-2 text-[12px] text-[#74817b]">
+        <div className="flex min-w-0 items-center gap-2 text-[12px] text-[#74817b]">
+          <MobilePortalMenuButton />
           <Link
             href="/admin/dashboard"
             className="hover:text-[#15594f] transition-colors"
@@ -76,13 +78,13 @@ export function AdminTopbar() {
             Quản trị
           </Link>
           <span>/</span>
-          <span className="font-semibold text-[#203c37]">{getBreadcrumb()}</span>
+          <span className="max-w-[35vw] truncate font-semibold text-[#203c37] sm:max-w-none">{getBreadcrumb()}</span>
         </div>
 
         {/* Center/Right: Quick Search & Admin Pill */}
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           {/* Global Quick Search Input */}
-          <div className="hidden md:flex items-center relative">
+          <div className="hidden lg:flex items-center relative">
             <Search className="absolute left-3 size-4 text-[#74817b] pointer-events-none" />
             <input
               type="text"
@@ -94,7 +96,7 @@ export function AdminTopbar() {
           </div>
           <Link
             href="/rooms"
-            className="hidden sm:flex items-center gap-1.5 text-[12px] font-medium text-[#74817b] hover:text-[#15594f] transition-colors"
+            className="hidden lg:flex items-center gap-1.5 text-[12px] font-medium text-[#74817b] hover:text-[#15594f] transition-colors"
           >
             <UserRound className="size-4" />
             <span>Khu người thuê</span>
@@ -119,7 +121,7 @@ export function AdminTopbar() {
               className="flex items-center gap-2.5 p-1 rounded-[100px] hover:bg-[#f7f6f2] transition-colors cursor-pointer"
             >
               <Avatar src={currentUser?.avatarUrl} alt={displayName} className="size-[34px] rounded-full object-cover shadow-xs" />
-              <div className="hidden md:flex flex-col text-left">
+              <div className="hidden lg:flex flex-col text-left">
                 <span className="text-[13px] font-semibold text-[#203c37] leading-tight">
                   {displayName}
                 </span>
@@ -127,7 +129,7 @@ export function AdminTopbar() {
                   {roleLabel} ⌄
                 </span>
               </div>
-              <ChevronDown className="size-3.5 text-[#74817b] hidden md:block" />
+              <ChevronDown className="size-3.5 text-[#74817b] hidden lg:block" />
             </button>
 
             {profileOpen && (
