@@ -15,7 +15,7 @@ function getStatusLabel(status: SupportTicket["status"]) {
   return "Đang chờ";
 }
 
-export default function AdminSupportTicketDetailPage() {
+function AdminSupportTicketDetailContent() {
   const { id } = useParams<{ id: string }>();
   const [ticket, setTicket] = React.useState<SupportTicket | null>(null);
   const [reply, setReply] = React.useState("");
@@ -225,5 +225,15 @@ export default function AdminSupportTicketDetailPage() {
         <p className="text-sm text-[#74817b]">Không tìm thấy yêu cầu hỗ trợ.</p>
       ) : null}
     </div>
+  );
+}
+
+export default function AdminSupportTicketDetailPage() {
+  return (
+    <React.Suspense
+      fallback={<div className="py-12 text-center text-sm text-[#74817b]">Đang tải chi tiết yêu cầu...</div>}
+    >
+      <AdminSupportTicketDetailContent />
+    </React.Suspense>
   );
 }
