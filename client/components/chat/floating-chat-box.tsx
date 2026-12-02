@@ -301,13 +301,13 @@ function ChatPopupWindow({
   );
 
   const widthClass = hasMinimizedHeads
-    ? "w-[min(336px,calc(100vw-5.25rem))] sm:w-[336px]"
-    : "w-[min(340px,calc(100vw-1.5rem))] sm:w-[340px]";
+    ? "w-full sm:w-[min(336px,calc(100vw-5.25rem))] sm:max-w-[336px]"
+    : "w-full sm:w-[min(340px,calc(100vw-1.5rem))] sm:max-w-[340px]";
 
   return (
     <div
       onMouseDown={() => focusChat(conversationId)}
-      className={`flex flex-col ${widthClass} h-[440px] max-h-[calc(100vh-76px)] rounded-t-2xl border border-b-0 bg-white overflow-hidden animate-in slide-in-from-bottom-5 duration-200 transition-shadow ${
+      className={`flex flex-col ${widthClass} h-[100dvh] max-h-[100dvh] sm:h-[440px] sm:max-h-[calc(100dvh-76px)] rounded-none sm:rounded-t-2xl border sm:border-b-0 bg-white overflow-hidden overscroll-contain animate-in slide-in-from-bottom-5 duration-200 transition-shadow ${
         highlighted
           ? "border-[#15594f] ring-2 ring-[#15594f]/25 shadow-[0_-10px_36px_rgba(21,89,79,0.28)]"
           : "border-[#d0dcd4] shadow-[0_-8px_30px_rgba(32,60,55,0.18)]"
@@ -523,7 +523,7 @@ function ChatPopupWindow({
       {/* Facebook-style Input Footer — chỉ gửi văn bản */}
       <form
         onSubmit={handleSend}
-        className="flex items-center gap-1.5 border-t border-[#e8eee9] bg-white p-2"
+        className="flex items-center gap-1.5 border-t border-[#e8eee9] bg-white p-2 pb-[env(safe-area-inset-bottom)] sm:pb-2"
       >
         <input
           ref={inputRef}
@@ -650,9 +650,9 @@ export function FloatingChatBox() {
   const minimizedWindows = popupWindows.filter((w) => w.minimized);
 
   return (
-    <div className="fixed bottom-0 right-3 sm:right-6 z-50 flex items-end gap-3 pointer-events-none max-w-[calc(100vw-1rem)]">
+    <div className="fixed inset-x-0 bottom-0 z-50 flex w-full items-end justify-end pointer-events-none sm:inset-auto sm:bottom-0 sm:right-6 sm:w-auto sm:max-w-[calc(100vw-1rem)]">
       {expandedWindows.length > 0 && (
-        <div className="flex items-end gap-3 pointer-events-auto">
+        <div className="flex w-full items-end gap-3 pointer-events-auto sm:w-auto">
           {expandedWindows.map((session) => (
             <ChatPopupWindow
               key={session.conversationId}
@@ -664,7 +664,11 @@ export function FloatingChatBox() {
       )}
 
       {minimizedWindows.length > 0 && (
-        <div className="flex flex-col-reverse items-end gap-2.5 pb-4 pointer-events-auto shrink-0">
+        <div
+          className={`flex flex-col-reverse items-end gap-2.5 pb-4 pointer-events-auto shrink-0 ${
+            expandedWindows.length > 0 ? "hidden sm:flex" : ""
+          }`}
+        >
           {minimizedWindows.map((session) => (
             <MinimizedChatHead
               key={session.conversationId}

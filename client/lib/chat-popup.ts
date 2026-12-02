@@ -24,7 +24,7 @@ export interface PopupChatSession {
 
 /** Số cửa sổ popup mở rộng tối đa cùng lúc theo độ rộng màn hình (giống Facebook Web PC). */
 export function getMaxExpandedPopups(viewportWidth: number): number {
-  if (viewportWidth < 640) return 1;
+  if (viewportWidth < 720) return 1;
   if (viewportWidth < 1280) return 2;
   return 3;
 }

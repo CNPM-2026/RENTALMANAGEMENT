@@ -55,8 +55,10 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
       <button
         type="button"
         title="Tin nhắn & Trò chuyện"
+        aria-label="Tin nhắn và trò chuyện"
+        aria-expanded={dropdownOpen}
         onClick={() => setDropdownOpen((prev) => !prev)}
-        className={`relative flex items-center justify-center transition-colors cursor-pointer text-[#74817b] hover:text-[#15594f] hover:bg-[#f7f6f2] rounded-full ${className || "size-9"}`}
+        className={`relative flex items-center justify-center transition-colors cursor-pointer touch-manipulation text-[#74817b] hover:text-[#15594f] hover:bg-[#f7f6f2] rounded-full ${className || "size-9"}`}
       >
         <MessageSquare className={iconClassName} />
 
@@ -70,9 +72,9 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
 
       {/* Facebook-style Messenger Dropdown Popover */}
       {dropdownOpen && (
-        <div className="absolute right-0 mt-2 w-[min(340px,calc(100vw-1rem))] sm:w-[360px] bg-white rounded-2xl border border-[#e2e7e1] shadow-[0_12px_40px_rgba(32,60,55,0.14)] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 top-full mt-2 flex w-[min(360px,calc(100vw-1rem))] max-h-[calc(100dvh-5rem)] flex-col bg-white rounded-2xl border border-[#e2e7e1] shadow-[0_12px_40px_rgba(32,60,55,0.14)] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
-          <div className="p-3.5 pb-2 border-b border-[#eef3ef] space-y-2.5">
+          <div className="shrink-0 p-3.5 pb-2 border-b border-[#eef3ef] space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-[#203c37]">Đoạn chat</h3>
@@ -106,7 +108,7 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
           </div>
 
           {/* Conversation List */}
-          <div className="max-h-[360px] overflow-y-auto divide-y divide-[#f2f5f3]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-[#f2f5f3]">
             {visibleConversations.length === 0 ? (
               <div className="py-10 text-center text-[#74817b] space-y-2">
                 <MessageCircle className="size-8 mx-auto text-[#b8c9bf]" />
@@ -125,7 +127,7 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
                       setDropdownOpen(false);
                       void openChat(conv, other);
                     }}
-                    className={`flex items-center gap-3 p-3 transition-colors hover:bg-[#f7f6f2] cursor-pointer ${
+                    className={`flex items-center gap-3 p-3 transition-colors hover:bg-[#f7f6f2] cursor-pointer select-none ${
                       hasUnread ? "bg-[#eaf2ed]/30" : ""
                     }`}
                   >
@@ -178,7 +180,7 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
           </div>
 
           {/* Bottom Action Footer */}
-          <div className="p-2.5 border-t border-[#eef3ef] bg-[#f8faf9] text-center">
+          <div className="shrink-0 p-2.5 border-t border-[#eef3ef] bg-[#f8faf9] text-center">
             <Link
               href={fullInboxHref}
               onClick={() => setDropdownOpen(false)}
