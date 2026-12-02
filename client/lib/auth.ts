@@ -201,7 +201,13 @@ export function updateStoredUser(updates: Partial<User>): User | null {
   try {
     const current = getCurrentUser();
     if (!current) return null;
-    const updated = { ...current, ...updates };
+    const updated = { ...current };
+    for (const key of Object.keys(updates) as Array<keyof User>) {
+      const value = updates[key];
+      if (value !== undefined) {
+        Object.assign(updated, { [key]: value });
+      }
+    }
     localStorage.setItem(USER_KEY, JSON.stringify(updated));
     notifyAuthChange();
     return updated;

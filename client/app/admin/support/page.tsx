@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { apiClient } from "@/lib/api";
 import { SupportTicket } from "@/types/models";
 
@@ -53,8 +54,12 @@ export default function AdminSupportPage() {
                 id={`ticket-${t.id}`}
                 className="scroll-mt-24 transition-colors hover:bg-[#f7f6f2]/60 target:bg-[#eaf2ed] target:ring-2 target:ring-inset target:ring-[#15594f]"
               >
-                <td className="py-3.5 px-4 font-semibold">{t.user?.fullName ?? "Người dùng"}</td>
-                <td className="py-3.5 px-4">{t.subject}</td>
+                <td className="py-3.5 px-4 font-semibold">{t.user?.fullName ?? t.guestName ?? "Người dùng"}</td>
+                <td className="py-3.5 px-4">
+                  <Link href={`/admin/support/${t.id}`} className="hover:text-[#15594f] hover:underline">
+                    {t.subject}
+                  </Link>
+                </td>
                 <td className="py-3.5 px-4 text-[#74817b]">{new Date(t.createdAt).toLocaleString("vi-VN")}</td>
                 <td className="py-3.5 px-4">
                   <span
@@ -66,12 +71,24 @@ export default function AdminSupportPage() {
                   </span>
                 </td>
                 <td className="py-3.5 px-4 text-right">
-                  <button
-                    onClick={() => resolveTicket(t.id)}
-                    className="text-[12px] text-[#15594f] font-semibold hover:underline cursor-pointer"
-                  >
-                    {["RESOLVED", "CLOSED"].includes(t.status) ? "Đã xử lý" : "Đánh dấu đã xử lý"}
-                  </button>
+                  <div className="inline-flex items-center gap-3">
+                    <Link
+                      href={`/admin/support/${t.id}`}
+                      className="text-[12px] text-[#15594f] font-semibold hover:underline"
+                    >
+                      Xem chi tiết
+                    </Link>
+                    {["RESOLVED", "CLOSED"].includes(t.status) ? (
+                      <span className="text-[12px] text-[#74817b]">Đã xử lý</span>
+                    ) : (
+                      <button
+                        onClick={() => resolveTicket(t.id)}
+                        className="text-[12px] text-[#15594f] font-semibold hover:underline cursor-pointer"
+                      >
+                        Đánh dấu đã xử lý
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

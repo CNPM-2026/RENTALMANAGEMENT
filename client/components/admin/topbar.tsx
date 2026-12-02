@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Search, ChevronDown, Settings, LogOut, Shield, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { getCurrentUser, logout } from "@/lib/auth";
+import { AUTH_CHANGE_EVENT, getCurrentUser, logout } from "@/lib/auth";
 import { Avatar } from "@/components/ui/avatar";
 import { translateRole } from "@/lib/labels";
 import { NotificationDropdown } from "@/components/notifications/notification-dropdown";
@@ -21,10 +21,15 @@ export function AdminTopbar() {
   const [currentUser, setCurrentUser] = React.useState<ReturnType<typeof getCurrentUser>>(null);
 
   React.useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      setCurrentUser(getCurrentUser());
-    });
-    return () => window.cancelAnimationFrame(frame);
+    const sync = () => setCurrentUser(getCurrentUser());
+    const frame = window.requestAnimationFrame(sync);
+    window.addEventListener(AUTH_CHANGE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener(AUTH_CHANGE_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
   const displayName = currentUser?.fullName?.trim() || "Quản trị viên";
