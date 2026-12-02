@@ -188,6 +188,7 @@ export const initSocket = (server: HttpServer) => {
       });
       if (!member) return socket.emit('error_message', 'Bạn không thuộc cuộc trò chuyện này');
       socket.to(`conversation_${data.conversationId}`).emit('user_typing', {
+        conversationId: data.conversationId,
         userId,
         isTyping: data.isTyping
       });
