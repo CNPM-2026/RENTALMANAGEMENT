@@ -123,6 +123,20 @@ export const adminController = {
     catch (error) { return next(error); }
   },
 
+  getRoomTypes: async (_req: AuthRequest, res: Response, next: NextFunction) => {
+    try { return res.json({ success: true, data: await adminService.getRoomTypes() }); }
+    catch (error) { return next(error); }
+  },
+
+  createRoomType: async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      return res.status(201).json({
+        success: true,
+        data: await adminService.createRoomType(req.body.name, req.user?.id),
+      });
+    } catch (error) { return next(error); }
+  },
+
   createAmenity: async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       return res.status(201).json({

@@ -36,6 +36,7 @@ export const propertyUpdateSchema = propertySchema.partial();
 
 export const roomSchema = z.object({
   propertyId: uuid,
+  roomTypeId: uuid.optional(),
   roomNumber: z.string().trim().min(1).max(30),
   priceMonthly: moneyAmount,
   priceYearly: moneyAmount.optional(),
@@ -67,6 +68,7 @@ export const roomSchema = z.object({
  */
 export const roomUpdateSchema = z
   .object({
+    roomTypeId: uuid.nullable().optional(),
     roomNumber: z.string().trim().min(1).max(30).optional(),
     priceMonthly: moneyAmount.optional(),
     priceYearly: moneyAmount.nullable().optional(),
@@ -98,6 +100,10 @@ export const roomUpdateSchema = z
 export const amenitySchema = z.object({
   name: z.string().trim().min(1).max(100),
   iconUrl: z.string().trim().url().max(500).optional().or(z.literal('')),
+});
+
+export const roomTypeSchema = z.object({
+  name: z.string().trim().min(1).max(80),
 });
 
 export const kycSubmissionSchema = z.object({

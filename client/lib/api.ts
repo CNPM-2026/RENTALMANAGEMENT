@@ -30,6 +30,7 @@ import {
   CreateRoomPayload,
   UpdateRoomPayload,
   Amenity,
+  RoomType,
   Post,
   CreatePostPayload,
   UpdatePostPayload,
@@ -526,6 +527,8 @@ export const apiClient = {
       apiClient.delete<{ message: string }>(`/rooms/${id}`),
     getAllAmenities: () =>
       apiClient.get<Amenity[]>('/rooms/amenities', undefined, { skipAuth: true }),
+    getAllRoomTypes: () =>
+      apiClient.get<RoomType[]>('/rooms/types', undefined, { skipAuth: true }),
   },
 
   // 5. Posts (Rental Listings)
@@ -827,6 +830,10 @@ export const apiClient = {
       apiClient.post<Amenity>('/admin/amenities', payload),
     deleteAmenity: (id: string) =>
       apiClient.delete<Amenity>(`/admin/amenities/${id}`),
+    getRoomTypes: () =>
+      apiClient.get<RoomType[]>('/admin/room-types'),
+    createRoomType: (payload: { name: string }) =>
+      apiClient.post<RoomType>('/admin/room-types', payload),
     getLifestyleQuestions: () =>
       apiClient.get<LifestyleQuestion[]>('/admin/lifestyle-questions'),
     createLifestyleQuestion: (payload: LifestyleQuestionPayload) =>

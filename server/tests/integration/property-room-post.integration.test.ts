@@ -37,6 +37,7 @@ describe('property, room and post ownership', () => {
       });
 
     expect(roomResponse.status).toBe(201);
+      expect(roomResponse.body.data.roomType.name).toBe('Nhà trọ');
     const roomsResponse = await request(app)
       .get(`/api/v1/rooms/property/${propertyId}`)
       .set('Authorization', `Bearer ${token}`);

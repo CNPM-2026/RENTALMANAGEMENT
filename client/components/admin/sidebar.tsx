@@ -78,6 +78,7 @@ export function AdminSidebar() {
         { label: "Nhật ký hoạt động", href: "/admin/audit-logs", icon: History },
         { label: "Cấu hình hệ thống", href: "/admin/settings", icon: Settings },
         { label: "Tiện ích phòng", href: "/admin/amenities", icon: Sparkles },
+        { label: "Loại phòng / loại trọ", href: "/admin/room-types", icon: Building },
         { label: "Câu hỏi ở ghép", href: "/admin/lifestyle-questions", icon: ListChecks },
       ],
     },

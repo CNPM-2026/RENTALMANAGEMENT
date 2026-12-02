@@ -17,6 +17,8 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
   const [dropdownOpen, setDropdownOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const [mobilePopoverStyle, setMobilePopoverStyle] = React.useState<React.CSSProperties>();
   const { conversations, unreadCount, openChat } = useChat();
 
   const currentUserId = getCurrentUser()?.id;
@@ -37,6 +39,38 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
     };
   }, [dropdownOpen]);
 
+  React.useLayoutEffect(() => {
+    if (!dropdownOpen) return;
+
+    const updatePopoverPosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+
+      if (window.innerWidth >= 640) {
+        setMobilePopoverStyle(undefined);
+        return;
+      }
+
+      const bounds = trigger.getBoundingClientRect();
+      const width = Math.min(360, window.innerWidth - 16);
+      setMobilePopoverStyle({
+        position: "fixed",
+        top: bounds.bottom + 8,
+        left: Math.max(8, (window.innerWidth - width) / 2),
+        width,
+        maxHeight: Math.max(160, window.innerHeight - bounds.bottom - 16),
+      });
+    };
+
+    updatePopoverPosition();
+    window.addEventListener("resize", updatePopoverPosition);
+    window.addEventListener("scroll", updatePopoverPosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePopoverPosition);
+      window.removeEventListener("scroll", updatePopoverPosition, true);
+    };
+  }, [dropdownOpen]);
+
   const visibleConversations = conversations.filter((c) => {
     const otherUser = c.members?.find((m) => m.userId !== currentUserId)?.user;
     return (otherUser?.fullName ?? "Hội thoại").toLowerCase().includes(search.toLowerCase());
@@ -53,6 +87,7 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
     <div className="relative" ref={dropdownRef}>
       {/* Topbar Chat Button with Red Unread Badge */}
       <button
+        ref={triggerRef}
         type="button"
         title="Tin nhắn & Trò chuyện"
         aria-label="Tin nhắn và trò chuyện"
@@ -72,7 +107,10 @@ export function TopbarChatButton({ className = "", iconClassName = "size-4.5" }:
 
       {/* Facebook-style Messenger Dropdown Popover */}
       {dropdownOpen && (
-        <div className="absolute right-0 top-full mt-2 flex w-[min(360px,calc(100vw-1rem))] max-h-[calc(100dvh-5rem)] flex-col bg-white rounded-2xl border border-[#e2e7e1] shadow-[0_12px_40px_rgba(32,60,55,0.14)] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div
+          style={mobilePopoverStyle}
+          className={`${mobilePopoverStyle ? "fixed" : "absolute right-0 top-full mt-2"} z-50 flex w-[min(360px,calc(100vw-1rem))] max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-2xl border border-[#e2e7e1] bg-white shadow-[0_12px_40px_rgba(32,60,55,0.14)] animate-in fade-in zoom-in-95 duration-150`}
+        >
           {/* Header */}
           <div className="shrink-0 p-3.5 pb-2 border-b border-[#eef3ef] space-y-2.5">
             <div className="flex items-center justify-between">

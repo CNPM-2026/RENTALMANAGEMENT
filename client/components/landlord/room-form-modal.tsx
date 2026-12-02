@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/ui/numeric-input";
 import { parseDecimalInput, parseIntegerInput } from "@/lib/numeric";
 import { apiClient } from "@/lib/api";
-import { Amenity, Room } from "@/types/models";
+import { Amenity, Room, RoomType } from "@/types/models";
 
 export type RoomFormMode = "create" | "edit";
 
@@ -17,6 +17,7 @@ interface RoomFormModalProps {
   /** Phòng đang sửa (chỉ dùng khi mode = "edit"). */
   room?: Room | null;
   amenities: Amenity[];
+  roomTypes: RoomType[];
   /** Số người đã xác minh hiện tại — cảnh báo trước khi giảm sức chứa. */
   verifiedOccupants?: number | null;
   onClose: () => void;
@@ -25,6 +26,7 @@ interface RoomFormModalProps {
 
 interface RoomFormState {
   roomNumber: string;
+  roomTypeId: string;
   floor: string;
   priceMonthly: string;
   area: string;
@@ -41,6 +43,7 @@ interface RoomFormState {
 
 const EMPTY_FORM: RoomFormState = {
   roomNumber: "",
+  roomTypeId: "",
   floor: "",
   priceMonthly: "",
   area: "",
@@ -69,6 +72,7 @@ function buildFormState(room?: Room | null): RoomFormState {
   if (!room) return { ...EMPTY_FORM };
   return {
     roomNumber: room.roomNumber,
+    roomTypeId: room.roomTypeId || room.roomType?.id || "",
     floor: toInputValue(room.floor),
     priceMonthly: toInputValue(room.priceMonthly),
     area: toInputValue(room.area),
@@ -98,6 +102,7 @@ export function RoomFormModal({
   propertyId,
   room,
   amenities,
+  roomTypes,
   verifiedOccupants,
   onClose,
   onSaved,
@@ -105,6 +110,8 @@ export function RoomFormModal({
   const [form, setForm] = React.useState<RoomFormState>(() => buildFormState(room));
   const [error, setError] = React.useState("");
   const [isSaving, setIsSaving] = React.useState(false);
+  const defaultRoomType = roomTypes.find((type) => type.name === "Nhà trọ") ?? roomTypes[0];
+  const selectedRoomTypeId = form.roomTypeId || defaultRoomType?.id || "";
 
   const update = <K extends keyof RoomFormState>(key: K, value: RoomFormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -190,6 +197,7 @@ export function RoomFormModal({
         mode === "create"
           ? await apiClient.rooms.create({
               propertyId,
+              ...(selectedRoomTypeId ? { roomTypeId: selectedRoomTypeId } : {}),
               roomNumber,
               priceMonthly,
               area,
@@ -208,6 +216,7 @@ export function RoomFormModal({
             })
           : await apiClient.rooms.update(room!.id, {
               roomNumber,
+              roomTypeId: selectedRoomTypeId || null,
               priceMonthly,
               area,
               maxOccupants,
@@ -276,6 +285,27 @@ export function RoomFormModal({
             placeholder="Ví dụ: 101"
             maxLength={30}
           />
+
+          <label className="space-y-1.5 block">
+            <span className="block text-[13px] font-medium text-[#203c37]">
+              Loại phòng
+            </span>
+            <select
+              value={selectedRoomTypeId}
+              onChange={(event) => update("roomTypeId", event.target.value)}
+              className={FIELD_CLASS}
+            >
+              {roomTypes.length === 0 ? (
+                <option value="">Nhà trọ (mặc định)</option>
+              ) : (
+                roomTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
 
           <label className="space-y-1.5 block">
             <span className="block text-[13px] font-medium text-[#203c37]">

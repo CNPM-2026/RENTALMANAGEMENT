@@ -20,12 +20,12 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/utils";
 import { apiClient } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
-import { Amenity } from "@/types/models";
+import { Amenity, RoomType } from "@/types/models";
 
 type RoomCard = {
   id: string;
   title: string;
-  type: string;
+  roomTypeName?: string;
   area: number;
   floor: number;
   hasBalcony: boolean;
@@ -39,6 +39,51 @@ type RoomCard = {
   amenities: string[];
 };
 
+const QUICK_AMENITY_FILTERS: Record<string, { label: string; terms: string[] }> = {
+  "near-university": {
+    label: "Gần trường ĐH",
+    terms: ["gan truong", "dai hoc", "university"],
+  },
+  mezzanine: {
+    label: "Phòng có gác lửng",
+    terms: ["gac lung", "mezzanine"],
+  },
+  "pet-friendly": {
+    label: "Nuôi thú cưng",
+    terms: ["thu cung", "pet friendly"],
+  },
+  "free-time": {
+    label: "Giờ giấc tự do",
+    terms: ["gio giac tu do", "tu do"],
+  },
+  furnished: {
+    label: "Full nội thất",
+    terms: ["noi that", "furnished"],
+  },
+};
+
+function normalizeAmenityName(value: string) {
+  return value
+    .normalize("NFD")
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
+function matchesQuickAmenity(amenityName: string, key: string) {
+  const filter = QUICK_AMENITY_FILTERS[key];
+  if (!filter) return false;
+  const normalizedName = normalizeAmenityName(amenityName);
+  return filter.terms.some((term) => normalizedName.includes(term));
+}
+
+function resolveAmenityId(value: string, amenities: Amenity[]) {
+  const exactMatch = amenities.find((amenity) => amenity.id === value);
+  if (exactMatch) return exactMatch.id;
+
+  return amenities.find((amenity) => matchesQuickAmenity(amenity.name, value))?.id;
+}
+
 function RoomsDiscoveryContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -46,7 +91,7 @@ function RoomsDiscoveryContent() {
   // Search and Filter States
   const [keyword, setKeyword] = React.useState(searchParams.get("location") || "");
   const [district, setDistrict] = React.useState(searchParams.get("district") || "");
-  const [roomType, setRoomType] = React.useState(searchParams.get("type") || "");
+  const [roomTypeId, setRoomTypeId] = React.useState(searchParams.get("roomTypeId") || "");
   const initialPrice = searchParams.get("price")?.split("-");
   const [minPrice, setMinPrice] = React.useState(initialPrice && initialPrice.length === 2 ? Number(initialPrice[0]) || 0 : 0);
   const [maxPrice, setMaxPrice] = React.useState(initialPrice && initialPrice.length === 2 ? Number(initialPrice[1]) || 0 : 12000000);
@@ -54,18 +99,73 @@ function RoomsDiscoveryContent() {
   const [maxArea, setMaxArea] = React.useState(500);
   const [selectedAmenities, setSelectedAmenities] = React.useState<string[]>([]);
   const [amenities, setAmenities] = React.useState<Amenity[]>([]);
+  const [roomTypes, setRoomTypes] = React.useState<RoomType[]>([]);
+  const [amenitiesLoaded, setAmenitiesLoaded] = React.useState(false);
   const [petFriendly, setPetFriendly] = React.useState(false);
   const [sortBy, setSortBy] = React.useState("NEWEST");
   const [savedFavorites, setSavedFavorites] = React.useState<string[]>([]);
   const [currentPage, setCurrentPage] = React.useState(1);
   const [totalPages, setTotalPages] = React.useState(1);
   const [rooms, setRooms] = React.useState<RoomCard[]>([]);
+  const requestedAmenityQuery = searchParams.get("amenities") ?? "";
+  const requestedAmenityKeys = React.useMemo(
+    () => requestedAmenityQuery.split(",").filter(Boolean),
+    [requestedAmenityQuery],
+  );
+  const [appliedQuickFilterQuery, setAppliedQuickFilterQuery] = React.useState("");
+  const quickFilterResolutionPending =
+    requestedAmenityQuery !== "" &&
+    (!amenitiesLoaded || appliedQuickFilterQuery !== requestedAmenityQuery);
+  const unresolvedQuickFilters = React.useMemo(
+    () =>
+      amenitiesLoaded
+        ? requestedAmenityKeys
+            .filter((key) => !resolveAmenityId(key, amenities))
+            .map((key) => QUICK_AMENITY_FILTERS[key]?.label ?? key)
+        : [],
+    [amenities, amenitiesLoaded, requestedAmenityKeys],
+  );
 
   React.useEffect(() => {
+    let active = true;
+    const requestedKeys = requestedAmenityQuery.split(",").filter(Boolean);
+
     apiClient.rooms.getAllAmenities()
-      .then(setAmenities)
-      .catch(() => setAmenities([]));
-  }, []);
+      .then((items) => {
+        if (!active) return;
+        setAmenities(items);
+        setAmenitiesLoaded(true);
+
+        const resolvedIds = requestedKeys
+          .map((key) => resolveAmenityId(key, items))
+          .filter((id): id is string => Boolean(id));
+
+        if (requestedKeys.length > 0) {
+          setSelectedAmenities(
+            resolvedIds.length === requestedKeys.length
+              ? [...new Set(resolvedIds)]
+              : [],
+          );
+          setAppliedQuickFilterQuery(requestedAmenityQuery);
+          setCurrentPage(1);
+        } else {
+          setAppliedQuickFilterQuery("");
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setAmenities([]);
+        setAmenitiesLoaded(true);
+        if (requestedKeys.length > 0) {
+          setSelectedAmenities([]);
+          setAppliedQuickFilterQuery(requestedAmenityQuery);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [requestedAmenityQuery]);
 
   React.useEffect(() => {
     if (!getAuthToken()) return;
@@ -75,12 +175,30 @@ function RoomsDiscoveryContent() {
   }, []);
 
   React.useEffect(() => {
+    let active = true;
+    apiClient.rooms.getAllRoomTypes()
+      .then((items) => {
+        if (active) setRoomTypes(items);
+      })
+      .catch(() => {
+        if (active) setRoomTypes([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (quickFilterResolutionPending) return;
+    if (unresolvedQuickFilters.length > 0) return;
+
     apiClient.posts.search({
       keyword: keyword || undefined,
       minPrice: minPrice || undefined,
       maxPrice: maxPrice || undefined,
       minArea: minArea || undefined,
       maxArea: maxArea || undefined,
+      roomTypeId: roomTypeId || undefined,
       amenityIds: selectedAmenities.length > 0 ? selectedAmenities : undefined,
       district: district || undefined,
       page: currentPage,
@@ -90,27 +208,32 @@ function RoomsDiscoveryContent() {
       if (currentPage > response.meta.totalPages) {
         setCurrentPage(Math.max(1, response.meta.totalPages));
       }
-      setRooms(response.data.map((post) => ({
-        id: post.id,
-        title: post.title,
-        type: post.room ? "ROOM" : "APARTMENT",
-        area: post.room?.area ?? 0,
-        floor: 0,
-        hasBalcony: false,
-        petFriendly: false,
-        address: post.property?.address ?? "Chưa cập nhật địa chỉ",
-        district: post.property?.district ?? "",
-        price: post.room?.priceMonthly ?? post.price ?? 0,
-        deposit: post.room?.priceMonthly ?? 0,
-        image: post.images?.[0]?.imageUrl ?? "/images/default-room.svg",
-        verified: post.status === "APPROVED",
-        amenities: post.room?.roomAmenities?.map((item) => item.amenity?.name ?? "").filter(Boolean) ?? [],
-      })));
+      setRooms(response.data.map((post) => {
+        const roomAmenities = post.room?.roomAmenities
+          ?.map((item) => item.amenity?.name ?? "")
+          .filter(Boolean) ?? [];
+        return {
+          id: post.id,
+          title: post.title,
+          roomTypeName: post.room ? post.room.roomType?.name || "Nhà trọ" : undefined,
+          area: post.room?.area ?? 0,
+          floor: 0,
+          hasBalcony: false,
+          petFriendly: roomAmenities.some((name) => matchesQuickAmenity(name, "pet-friendly")),
+          address: post.property?.address ?? "Chưa cập nhật địa chỉ",
+          district: post.property?.district ?? "",
+          price: post.room?.priceMonthly ?? post.price ?? 0,
+          deposit: post.room?.priceMonthly ?? 0,
+          image: post.images?.[0]?.imageUrl ?? "/images/default-room.svg",
+          verified: post.status === "APPROVED",
+          amenities: roomAmenities,
+        };
+      }));
     }).catch(() => {
       setRooms([]);
       setTotalPages(1);
     });
-  }, [keyword, district, minPrice, maxPrice, minArea, maxArea, selectedAmenities, currentPage]);
+  }, [keyword, district, minPrice, maxPrice, minArea, maxArea, roomTypeId, selectedAmenities, currentPage, quickFilterResolutionPending, unresolvedQuickFilters]);
 
   function handleAmenityToggle(amenity: string) {
     setSelectedAmenities((prev) =>
@@ -123,7 +246,7 @@ function RoomsDiscoveryContent() {
   function handleResetFilters() {
     setKeyword("");
     setDistrict("");
-    setRoomType("");
+    setRoomTypeId("");
     setMinPrice(0);
     setMaxPrice(12000000);
     setMinArea(0);
@@ -132,6 +255,7 @@ function RoomsDiscoveryContent() {
     setPetFriendly(false);
     setSortBy("NEWEST");
     setCurrentPage(1);
+    router.replace("/rooms", { scroll: false });
   }
 
   function handleFavoriteToggle(id: string, e: React.MouseEvent) {
@@ -150,6 +274,8 @@ function RoomsDiscoveryContent() {
 
   // Filter computation
   const filteredRooms = React.useMemo(() => {
+    if (quickFilterResolutionPending || unresolvedQuickFilters.length > 0) return [];
+
     return rooms.filter((room) => {
       // Keyword / Location match
       if (keyword.trim()) {
@@ -161,11 +287,6 @@ function RoomsDiscoveryContent() {
 
       // District match
       if (district && room.district !== district) {
-        return false;
-      }
-
-      // Room Type match
-      if (roomType && room.type !== roomType) {
         return false;
       }
 
@@ -199,7 +320,8 @@ function RoomsDiscoveryContent() {
       if (sortBy === "AREA_DESC") return b.area - a.area;
       return 0; // Default NEWEST
     });
-  }, [rooms, keyword, district, roomType, minPrice, maxPrice, minArea, maxArea, petFriendly, selectedAmenities, amenities, sortBy]);
+  }, [rooms, keyword, district, minPrice, maxPrice, minArea, maxArea, petFriendly, selectedAmenities, amenities, sortBy, quickFilterResolutionPending, unresolvedQuickFilters]);
+  const selectedRoomType = roomTypes.find((type) => type.id === roomTypeId);
 
   return (
     <div className="w-full min-h-screen bg-[#f7f6f2] text-[#203c37] py-8 px-4 sm:px-6 lg:px-12">
@@ -312,14 +434,17 @@ function RoomsDiscoveryContent() {
                 Loại hình phòng
               </label>
               <select
-                value={roomType}
-                onChange={(e) => setRoomType(e.target.value)}
+                value={roomTypeId}
+                onChange={(e) => {
+                  setRoomTypeId(e.target.value);
+                  setCurrentPage(1);
+                }}
                 className="w-full h-[42px] px-3 bg-[#f7f6f2] border border-[#e2e7e1] rounded-[8px] text-[13px] text-[#203c37] outline-none cursor-pointer"
               >
-                <option value="">Tất cả loại hình</option>
-                <option value="STUDIO">Căn hộ mini</option>
-                <option value="ROOM">Phòng trọ gác lửng</option>
-                <option value="APARTMENT">Chung cư nguyên căn</option>
+                <option value="">Tất cả loại phòng</option>
+                {roomTypes.map((type) => (
+                  <option key={type.id} value={type.id}>{type.name}</option>
+                ))}
               </select>
             </div>
 
@@ -539,7 +664,7 @@ function RoomsDiscoveryContent() {
             </div>
 
             {/* Active Filter Chips */}
-            {(district || roomType || minArea > 0 || maxArea < 500 || petFriendly || selectedAmenities.length > 0) && (
+            {(district || roomTypeId || minArea > 0 || maxArea < 500 || petFriendly || selectedAmenities.length > 0 || unresolvedQuickFilters.length > 0) && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[12px] text-[#74817b]">Đang lọc:</span>
                 {district && (
@@ -547,9 +672,9 @@ function RoomsDiscoveryContent() {
                     Khu vực: {district}
                   </Badge>
                 )}
-                {roomType && (
+                {roomTypeId && (
                   <Badge variant="neutral" size="sm">
-                    Loại: {roomType}
+                    Loại: {selectedRoomType?.name ?? "Loại phòng"}
                   </Badge>
                 )}
                 {(minArea > 0 || maxArea < 500) && (
@@ -565,6 +690,11 @@ function RoomsDiscoveryContent() {
                 {selectedAmenities.map((id) => (
                   <Badge key={id} variant="neutral" size="sm">
                     {amenities.find((amenity) => amenity.id === id)?.name ?? id}
+                  </Badge>
+                ))}
+                {unresolvedQuickFilters.map((label) => (
+                  <Badge key={label} variant="neutral" size="sm">
+                    Chưa có tiện ích: {label}
                   </Badge>
                 ))}
                 <button
@@ -588,7 +718,9 @@ function RoomsDiscoveryContent() {
                     Không tìm thấy phòng phù hợp
                   </h3>
                   <p className="text-[13px] text-[#74817b] max-w-md mx-auto">
-                    Vui lòng nới lỏng khoảng giá, thay đổi quận huyện hoặc xóa bớt các tiêu chí tiện ích đã chọn.
+                    {unresolvedQuickFilters.length > 0
+                      ? "Chưa có tiện ích tương ứng trong dữ liệu phòng. Bạn có thể xóa gợi ý để xem các phòng khác."
+                      : "Vui lòng nới lỏng khoảng giá, thay đổi quận huyện hoặc xóa bớt các tiêu chí tiện ích đã chọn."}
                   </p>
                 </div>
                 <Button
@@ -646,6 +778,11 @@ function RoomsDiscoveryContent() {
                           <h3 className="text-[15px] font-semibold text-[#203c37] line-clamp-1 group-hover:text-[#15594f] transition-colors">
                             {room.title}
                           </h3>
+                          {room.roomTypeName && (
+                            <span className="inline-flex rounded-[5px] bg-[#eaf2ed] px-2 py-0.5 text-[11px] font-medium text-[#15594f]">
+                              {room.roomTypeName}
+                            </span>
+                          )}
                           <div className="flex items-center gap-1.5 text-[12px] text-[#74817b] line-clamp-1">
                             <MapPin className="size-3.5 shrink-0 text-[#15594f]" />
                             <span>{room.address}</span>

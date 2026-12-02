@@ -59,6 +59,19 @@ export const roomController = {
     }
   },
 
+  getRoomTypes: async (_req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const result = await roomService.getAllRoomTypes();
+      return res.status(200).json({
+        success: true,
+        message: 'Lấy danh sách loại phòng thành công',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
   getById: async (req: any, res: Response, next: NextFunction) => {
     try {
       const result = await roomService.getRoomById(String(req.params.id));

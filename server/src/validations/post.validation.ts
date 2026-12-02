@@ -32,6 +32,7 @@ const postSearchFilterFields = {
 
   // Lọc theo tiện ích (Truyền vào mảng ID, ví dụ: id1,id2)
   amenityIds: amenityIdsInput,
+  roomTypeId: z.string().uuid().optional(),
 
   // Sắp xếp & Phân trang
   sortBy: z.enum(['newest', 'price_asc', 'price_desc']).optional().default('newest'),

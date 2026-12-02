@@ -1,6 +1,7 @@
 import prisma from '../config/db';
 import { AppError } from '../utils/AppError';
 import { auditService } from './audit.service';
+import { roomTypeService } from './roomType.service';
 
 export const roomService = {
   // Tạo phòng mới
@@ -8,7 +9,7 @@ export const roomService = {
     const {
       propertyId, roomNumber, priceMonthly, priceYearly,
       depositAmount, electricityRate, waterRate, internetFee, serviceFee, parkingFee,
-      area, maxOccupants, bedType, balconyDirection, amenityIds
+      area, maxOccupants, bedType, balconyDirection, amenityIds, roomTypeId
     } = data;
 
     // 1. Kiểm tra nhà trọ này có tồn tại và thuộc quyền sở hữu của landlord không
@@ -28,10 +29,13 @@ export const roomService = {
       throw new AppError(`Phòng ${roomNumber} đã tồn tại trong dãy trọ này`, 400);
     }
 
+    const resolvedRoomTypeId = await roomTypeService.resolveId(roomTypeId);
+
     // 3. Tạo phòng và gắn tiện ích (Amenities) nếu có
     return await prisma.room.create({
       data: {
         propertyId,
+        roomTypeId: resolvedRoomTypeId,
         roomNumber,
         priceMonthly,
         priceYearly,
@@ -53,6 +57,7 @@ export const roomService = {
         } : undefined
       },
       include: {
+        roomType: true,
         roomAmenities: {
           include: { amenity: true } // Trả về chi tiết tiện ích luôn
         }
@@ -76,6 +81,7 @@ export const roomService = {
     const updateData: Record<string, unknown> = {};
     for (const key of [
       'roomNumber',
+      'roomTypeId',
       'floor',
       'waterBillingType',
       'priceMonthly',
@@ -92,6 +98,9 @@ export const roomService = {
       'balconyDirection',
     ]) {
       if (fields[key] !== undefined) updateData[key] = fields[key];
+    }
+    if (updateData.roomTypeId !== undefined) {
+      updateData.roomTypeId = await roomTypeService.resolveId(updateData.roomTypeId as string | null);
     }
     if (updateData.floor !== undefined) {
       updateData.floor = updateData.floor !== null && updateData.floor !== '' ? Number(updateData.floor) : null;
@@ -145,7 +154,10 @@ export const roomService = {
       return tx.room.update({
         where: { id: roomId },
         data: updateData,
-        include: { roomAmenities: { include: { amenity: true } } },
+        include: {
+          roomType: true,
+          roomAmenities: { include: { amenity: true } },
+        },
       });
     });
   },
@@ -161,6 +173,7 @@ export const roomService = {
     return await prisma.room.findMany({
       where: { propertyId },
       include: {
+        roomType: true,
         roomAmenities: { include: { amenity: true } }
       },
       orderBy: { roomNumber: 'asc' }
@@ -172,6 +185,7 @@ export const roomService = {
     const room = await prisma.room.findUnique({
       where: { id },
       include: {
+        roomType: true,
         property: {
           include: {
             propertyAmenities: { include: { amenity: true } },
@@ -195,6 +209,8 @@ export const roomService = {
   getAllAmenities: async () => {
     return await prisma.amenity.findMany();
   },
+
+  getAllRoomTypes: () => roomTypeService.getAll(),
 
   deleteRoom: async (landlordId: string, roomId: string) => {
     const room = await prisma.room.findFirst({

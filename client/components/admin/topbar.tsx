@@ -56,6 +56,7 @@ export function AdminTopbar() {
     if (currentPath.includes("roles")) return "Phân quyền RBAC";
     if (currentPath.includes("audit-logs")) return "Nhật ký hoạt động (Audit Trail)";
     if (currentPath.includes("settings")) return "Cấu hình hệ thống";
+    if (currentPath.includes("room-types")) return "Loại phòng / loại trọ";
     return "Bảng điều khiển quản trị";
   }
 

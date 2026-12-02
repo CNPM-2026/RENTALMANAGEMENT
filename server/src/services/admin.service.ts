@@ -4,6 +4,7 @@ import { PostStatus } from '@prisma/client';
 import type { KycStatus, Prisma, Role } from '@prisma/client';
 import { notificationService } from './notification.service';
 import { auditService } from './audit.service';
+import { roomTypeService } from './roomType.service';
 import { storageService } from './storage.service';
 import { invalidateUserSockets } from '../socket/sessionInvalidation';
 import { decryptData } from '../utils/crypto';
@@ -742,6 +743,10 @@ export const adminService = {
   },
 
   getAmenities: () => prisma.amenity.findMany({ orderBy: { name: 'asc' } }),
+
+  getRoomTypes: () => roomTypeService.getAll(),
+
+  createRoomType: (name: string, adminId?: string) => roomTypeService.create(name, adminId),
 
   createAmenity: async (name: string, iconUrl?: string, adminId?: string) => {
     const normalizedName = name.trim();

@@ -365,7 +365,17 @@ function RoomDetailContent() {
           -------------------------------------------------------------------- */}
           <div className="lg:col-span-8 space-y-6">
             {/* Specs KPI Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="p-4 rounded-[12px] bg-white border border-[#e2e7e1] space-y-1 text-left">
+                <Building className="size-5 text-[#15594f]" />
+                <p className="text-[11px] text-[#74817b] uppercase font-bold tracking-wider">
+                  Loại phòng
+                </p>
+                <p className="text-lg font-bold text-[#203c37]">
+                  {post?.room ? post.room.roomType?.name || "Nhà trọ" : "Chưa phân loại"}
+                </p>
+              </div>
+
               <div className="p-4 rounded-[12px] bg-white border border-[#e2e7e1] space-y-1 text-left">
                 <Maximize2 className="size-5 text-[#15594f]" />
                 <p className="text-[11px] text-[#74817b] uppercase font-bold tracking-wider">
