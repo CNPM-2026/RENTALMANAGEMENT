@@ -281,7 +281,7 @@ export const postService = {
   searchPosts: async (query: any) => {
     const { 
       keyword, minPrice, maxPrice, minArea, maxArea, roomTypeId,
-      province, district, ward, amenityIds, 
+      province, district, ward, amenityIds, quickFilters,
       lat, lng, radius, sortBy, page, limit 
     } = query;
 
@@ -338,6 +338,59 @@ export const postService = {
       andConditions.push(...amenityIds.map((amenityId: string) => ({
         room: { roomAmenities: { some: { amenityId } } },
       })));
+    }
+
+    const quickFilterTerms: Record<string, string[]> = {
+      'near-university': ['gần trường', 'gan truong', 'đại học', 'dai hoc', 'near university', 'university'],
+      mezzanine: ['gác lửng', 'gac lung', 'gác xép', 'gac xep', 'mezzanine', 'loft'],
+      'pet-friendly': ['thú cưng', 'thu cung', 'nuôi chó', 'nuoi cho', 'nuôi mèo', 'nuoi meo', 'pet-friendly', 'pet friendly'],
+      'free-time': ['giờ giấc tự do', 'gio giac tu do', 'tự do giờ giấc', 'tu do gio giac', 'không giới hạn giờ', 'free time', 'no curfew'],
+      furnished: ['nội thất', 'noi that', 'đầy đủ tiện nghi', 'day du tien nghi', 'full nội thất', 'full noi that', 'furnished'],
+    };
+    if (quickFilters && quickFilters.length > 0) {
+      andConditions.push(...quickFilters.map((filterKey: string) => {
+        const terms = quickFilterTerms[filterKey] ?? [];
+        return {
+          OR: terms.flatMap((term) => [
+            { title: { contains: term, mode: 'insensitive' } },
+            { description: { contains: term, mode: 'insensitive' } },
+            {
+              property: {
+                is: {
+                  OR: [
+                    { name: { contains: term, mode: 'insensitive' } },
+                    { address: { contains: term, mode: 'insensitive' } },
+                    { description: { contains: term, mode: 'insensitive' } },
+                    { rules: { contains: term, mode: 'insensitive' } },
+                    {
+                      propertyAmenities: {
+                        some: {
+                          amenity: {
+                            is: { name: { contains: term, mode: 'insensitive' } },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              room: {
+                is: {
+                  roomAmenities: {
+                    some: {
+                      amenity: {
+                        is: { name: { contains: term, mode: 'insensitive' } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ]),
+        };
+      }));
     }
 
     // 2. Xử lý logic Tìm theo Bản đồ (Map View)
