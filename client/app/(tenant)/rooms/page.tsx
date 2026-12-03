@@ -83,7 +83,7 @@ function RoomsDiscoveryContent() {
   const [roomTypeId, setRoomTypeId] = React.useState(searchParams.get("roomTypeId") || "");
   const initialPrice = searchParams.get("price")?.split("-");
   const [minPrice, setMinPrice] = React.useState(initialPrice && initialPrice.length === 2 ? Number(initialPrice[0]) || 0 : 0);
-  const [maxPrice, setMaxPrice] = React.useState(initialPrice && initialPrice.length === 2 ? Number(initialPrice[1]) || 0 : 12000000);
+  const [maxPrice, setMaxPrice] = React.useState(initialPrice && initialPrice.length === 2 ? Number(initialPrice[1]) || 0 : 0);
   const [minArea, setMinArea] = React.useState(0);
   const [maxArea, setMaxArea] = React.useState(500);
   const [selectedAmenities, setSelectedAmenities] = React.useState<string[]>([]);
@@ -238,7 +238,7 @@ function RoomsDiscoveryContent() {
     setWard("");
     setRoomTypeId("");
     setMinPrice(0);
-    setMaxPrice(12000000);
+    setMaxPrice(0);
     setMinArea(0);
     setMaxArea(500);
     setSelectedAmenities([]);
@@ -266,7 +266,7 @@ function RoomsDiscoveryContent() {
   const filteredRooms = React.useMemo(() => {
     return rooms.filter((room) => {
       // Price range match
-      if (room.price < minPrice || room.price > maxPrice) {
+      if (room.price < minPrice || (maxPrice > 0 && room.price > maxPrice)) {
         return false;
       }
 
@@ -462,7 +462,7 @@ function RoomsDiscoveryContent() {
                   Khoảng giá thuê
                 </label>
                 <span className="text-[12px] font-bold text-[#15594f]">
-                  {(minPrice / 1000000).toFixed(1)} tr — {(maxPrice / 1000000).toFixed(1)} tr
+                  {(minPrice / 1000000).toFixed(1)} tr — {maxPrice > 0 ? `${(maxPrice / 1000000).toFixed(1)} tr` : "Không giới hạn"}
                 </span>
               </div>
 
@@ -470,12 +470,29 @@ function RoomsDiscoveryContent() {
               <input
                 type="range"
                 min="0"
-                max="15000000"
+                max="100000000"
                 step="500000"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="w-full accent-[#15594f] cursor-pointer"
+                value={maxPrice || 100000000}
+                disabled={maxPrice === 0}
+                onChange={(e) => {
+                  setMaxPrice(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="w-full accent-[#15594f] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               />
+
+              <label className="flex items-center gap-2 text-[12px] text-[#203c37] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={maxPrice === 0}
+                  onChange={(event) => {
+                    setMaxPrice(event.target.checked ? 0 : 100000000);
+                    setCurrentPage(1);
+                  }}
+                  className="size-4 accent-[#15594f]"
+                />
+                Không giới hạn giá tối đa
+              </label>
 
               {/* Quick Price Buttons */}
               <div className="grid grid-cols-2 gap-2 text-[11px]">
@@ -484,6 +501,7 @@ function RoomsDiscoveryContent() {
                   onClick={() => {
                     setMinPrice(0);
                     setMaxPrice(3500000);
+                    setCurrentPage(1);
                   }}
                   className="px-2 py-1.5 rounded-[6px] bg-[#f7f6f2] text-[#203c37] hover:bg-[#eaf2ed] text-center border border-[#e2e7e1]"
                 >
@@ -494,6 +512,7 @@ function RoomsDiscoveryContent() {
                   onClick={() => {
                     setMinPrice(3500000);
                     setMaxPrice(6000000);
+                    setCurrentPage(1);
                   }}
                   className="px-2 py-1.5 rounded-[6px] bg-[#f7f6f2] text-[#203c37] hover:bg-[#eaf2ed] text-center border border-[#e2e7e1]"
                 >
