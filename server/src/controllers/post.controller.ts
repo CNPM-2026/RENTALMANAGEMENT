@@ -149,6 +149,7 @@ type PostSearchSource = {
   district?: string;
   ward?: string;
   amenityIds?: string[] | string;
+  quickFilters?: string[] | string;
   lat?: string | number;
   lng?: string | number;
   radius?: string | number;
@@ -169,6 +170,7 @@ function basePostSearchInput(source: PostSearchSource) {
     district: source.district,
     ward: source.ward,
     amenityIds: toOptionalStringArray(source.amenityIds),
+    quickFilters: toOptionalStringArray(source.quickFilters),
     sortBy: source.sortBy,
     page: toPositiveInt(source.page, 1),
     limit: toPositiveInt(source.limit, 10),

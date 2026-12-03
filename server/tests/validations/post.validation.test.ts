@@ -19,11 +19,12 @@ describe('post search validation', () => {
     }
   });
 
-  it('cho phép filter thường và parse amenityIds CSV trên GET', () => {
+  it('cho phép filter thường và parse amenityIds cùng quickFilters CSV trên GET', () => {
     const result = searchPostGetQuerySchema.safeParse({
       keyword: 'quận 1',
       minPrice: '1000000',
       amenityIds: 'amenity-1,amenity-2',
+      quickFilters: 'free-time,furnished',
     });
 
     expect(result.success).toBe(true);
@@ -32,6 +33,7 @@ describe('post search validation', () => {
         keyword: 'quận 1',
         minPrice: 1000000,
         amenityIds: ['amenity-1', 'amenity-2'],
+        quickFilters: ['free-time', 'furnished'],
       });
       expect(result.data).not.toHaveProperty('lat');
       expect(result.data).not.toHaveProperty('lng');
@@ -43,6 +45,7 @@ describe('post search validation', () => {
     const result = searchPostBodySchema.safeParse({
       keyword: 'quận 1',
       amenityIds: ['amenity-1', 'amenity-2'],
+      quickFilters: ['free-time'],
       lat: 10.1,
       lng: 106.2,
       radius: 5,
@@ -55,8 +58,17 @@ describe('post search validation', () => {
         lng: 106.2,
         radius: 5,
         amenityIds: ['amenity-1', 'amenity-2'],
+        quickFilters: ['free-time'],
       });
     }
+  });
+
+  it('rejects unknown quick filter keys', () => {
+    const result = searchPostBodySchema.safeParse({
+      quickFilters: ['not-a-filter'],
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it('vẫn chặn toạ độ thiếu cặp trong POST body', () => {

@@ -1438,6 +1438,7 @@ export interface SearchPostsQuery {
   district?: string;
   ward?: string;
   amenityIds?: string[];
+  quickFilters?: string[];
   roomTypeId?: string;
   lat?: number;
   lng?: number;

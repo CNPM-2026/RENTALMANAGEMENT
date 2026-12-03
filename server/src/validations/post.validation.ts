@@ -6,6 +6,11 @@ const amenityIdsInput = z.preprocess(
   z.array(z.string()).optional(),
 );
 
+const quickFiltersInput = z.preprocess(
+  (value) => (typeof value === 'string' ? (value ? value.split(',') : undefined) : value),
+  z.array(z.enum(['near-university', 'mezzanine', 'pet-friendly', 'free-time', 'furnished'])).max(5).optional(),
+);
+
 /**
  * Filter KHÔNG nhạy cảm — dùng được qua GET query string.
  *
@@ -32,6 +37,7 @@ const postSearchFilterFields = {
 
   // Lọc theo tiện ích (Truyền vào mảng ID, ví dụ: id1,id2)
   amenityIds: amenityIdsInput,
+  quickFilters: quickFiltersInput,
   roomTypeId: z.string().uuid().optional(),
 
   // Sắp xếp & Phân trang
