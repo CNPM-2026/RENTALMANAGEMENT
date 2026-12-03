@@ -6,6 +6,7 @@ import { Plus, FileText, Eye, Search, Trash2 } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/api";
 import { Post, PostStatus, Property, Room } from "@/types/models";
 import { Modal } from "@/components/ui/modal";
+import { preparePostImages } from "@/lib/post-image-upload";
 
 const STATUS_MAP: Record<PostStatus, { label: string; bg: string; text: string }> = {
   PENDING: { label: "Chờ duyệt", bg: "bg-[#fbf1dc]", text: "text-[#9a6a12]" },
@@ -27,6 +28,7 @@ export default function LandlordListingsPage() {
   const [rooms, setRooms] = React.useState<Room[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isPreparingImages, setIsPreparingImages] = React.useState(false);
   const [images, setImages] = React.useState<File[]>([]);
   const [form, setForm] = React.useState({ title: "", description: "", propertyId: "", roomId: "" });
 
@@ -50,9 +52,24 @@ export default function LandlordListingsPage() {
     (room) => room.propertyId === form.propertyId && room.status === "AVAILABLE" && !postedRoomIds.has(room.id),
   );
   const filtered = posts.filter((p) => p.title.toLowerCase().includes(search.toLowerCase()));
+  const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.target.files ?? []).slice(0, 10);
+    event.target.value = "";
+    setError(null);
+    setIsPreparingImages(true);
+    try {
+      setImages(await preparePostImages(selectedFiles));
+    } catch (imageError) {
+      setImages([]);
+      setError(imageError instanceof Error ? imageError.message : "Không thể tối ưu ảnh đã chọn.");
+    } finally {
+      setIsPreparingImages(false);
+    }
+  };
+
   const handleCreate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isPreparingImages) return;
     if (!form.propertyId || !form.roomId) {
       setError("Vui lòng chọn nhà trọ và phòng cần đăng.");
       return;
@@ -216,10 +233,13 @@ export default function LandlordListingsPage() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              onChange={(event) => setImages(Array.from(event.target.files ?? []).slice(0, 10))}
+              disabled={isPreparingImages || isSubmitting}
+              onChange={(event) => void handleImageSelection(event)}
               className="w-full rounded border p-2 text-sm"
             />
-            <p className="mt-1 text-xs text-[#74817b]">{images.length}/10 ảnh đã chọn</p>
+            <p className="mt-1 text-xs text-[#74817b]">
+              {isPreparingImages ? "Đang tối ưu ảnh..." : `${images.length}/10 ảnh đã chọn · Tổng dung lượng tối đa 7 MB`}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <select required value={form.propertyId} onChange={(e) => setForm({ ...form, propertyId: e.target.value, roomId: "" })} className="rounded border p-2 text-sm">
@@ -238,7 +258,7 @@ export default function LandlordListingsPage() {
           <p className="text-xs text-[#74817b]">
             Giá bài đăng được lấy tự động từ giá phòng. Mỗi phòng chỉ được có 1 tin đăng; nếu muốn đăng lại phòng đã có tin cũ, vui lòng xoá tin cũ trước.
           </p>
-          <button type="submit" disabled={isSubmitting} className="rounded bg-[#15594f] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? "Đang gửi..." : "Gửi duyệt"}</button>
+          <button type="submit" disabled={isSubmitting || isPreparingImages} className="rounded bg-[#15594f] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{isPreparingImages ? "Đang tối ưu ảnh..." : isSubmitting ? "Đang gửi..." : "Gửi duyệt"}</button>
         </form>
       </Modal>
     </div>
