@@ -21,6 +21,7 @@ import { formatCurrency } from "@/lib/utils";
 import { apiClient } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth";
 import { Amenity, RoomType } from "@/types/models";
+import administrativeData from "@/data/vietnam-administrative-hierarchy.json";
 
 type RoomCard = {
   id: string;
@@ -31,7 +32,6 @@ type RoomCard = {
   hasBalcony: boolean;
   petFriendly: boolean;
   address: string;
-  district: string;
   price: number;
   deposit: number;
   image: string;
@@ -75,8 +75,11 @@ function RoomsDiscoveryContent() {
   const router = useRouter();
 
   // Search and Filter States
-  const [keyword, setKeyword] = React.useState(searchParams.get("location") || "");
-  const [district, setDistrict] = React.useState(searchParams.get("district") || "");
+  const initialKeyword = searchParams.get("location") || searchParams.get("district") || "";
+  const [keywordInput, setKeywordInput] = React.useState(initialKeyword);
+  const [keyword, setKeyword] = React.useState(initialKeyword);
+  const [province, setProvince] = React.useState(searchParams.get("province") || "");
+  const [ward, setWard] = React.useState(searchParams.get("ward") || "");
   const [roomTypeId, setRoomTypeId] = React.useState(searchParams.get("roomTypeId") || "");
   const initialPrice = searchParams.get("price")?.split("-");
   const [minPrice, setMinPrice] = React.useState(initialPrice && initialPrice.length === 2 ? Number(initialPrice[0]) || 0 : 0);
@@ -92,6 +95,9 @@ function RoomsDiscoveryContent() {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [totalPages, setTotalPages] = React.useState(1);
   const [rooms, setRooms] = React.useState<RoomCard[]>([]);
+  const [completedSearchKey, setCompletedSearchKey] = React.useState<string | null>(null);
+  const [searchFailure, setSearchFailure] = React.useState<{ key: string; message: string } | null>(null);
+  const selectedProvince = administrativeData.data.find((item) => item.name.local === province);
   const requestedQuickFilterQuery = searchParams.get("amenities") ?? "";
   const requestedQuickFilters = React.useMemo(
     () => requestedQuickFilterQuery.split(",").filter(Boolean),
@@ -140,22 +146,30 @@ function RoomsDiscoveryContent() {
     };
   }, []);
 
+  const searchQuery = React.useMemo(() => ({
+    keyword: keyword.trim() || undefined,
+    minPrice: minPrice || undefined,
+    maxPrice: maxPrice || undefined,
+    minArea: minArea || undefined,
+    maxArea: maxArea || undefined,
+    roomTypeId: roomTypeId || undefined,
+    amenityIds: selectedAmenities.length > 0 ? selectedAmenities : undefined,
+    quickFilters: requestedQuickFilters.length > 0 ? requestedQuickFilters : undefined,
+    province: province || undefined,
+    ward: ward || undefined,
+    page: currentPage,
+    limit: 10,
+  }), [keyword, minPrice, maxPrice, minArea, maxArea, roomTypeId, selectedAmenities, requestedQuickFilters, province, ward, currentPage]);
+  const searchKey = JSON.stringify(searchQuery);
+  const isSearching = completedSearchKey !== searchKey;
+  const searchError = searchFailure?.key === searchKey ? searchFailure.message : null;
+
   React.useEffect(() => {
-    apiClient.posts.search({
-      keyword: keyword || undefined,
-      minPrice: minPrice || undefined,
-      maxPrice: maxPrice || undefined,
-      minArea: minArea || undefined,
-      maxArea: maxArea || undefined,
-      roomTypeId: roomTypeId || undefined,
-      amenityIds: selectedAmenities.length > 0 ? selectedAmenities : undefined,
-      quickFilters: requestedQuickFilters.length > 0 ? requestedQuickFilters : undefined,
-      district: district || undefined,
-      page: currentPage,
-      limit: 10,
-    }).then((response) => {
+    let active = true;
+    apiClient.posts.search(searchQuery).then((response) => {
+      if (!active) return;
       setTotalPages(Math.max(1, response.meta.totalPages));
-      if (currentPage > response.meta.totalPages) {
+      if (searchQuery.page > response.meta.totalPages) {
         setCurrentPage(Math.max(1, response.meta.totalPages));
       }
       setRooms(response.data.map((post) => {
@@ -177,8 +191,9 @@ function RoomsDiscoveryContent() {
             },
             ),
           ),
-          address: post.property?.address ?? "Chưa cập nhật địa chỉ",
-          district: post.property?.district ?? "",
+          address: [post.property?.address, post.property?.ward, post.property?.province]
+            .filter(Boolean)
+            .join(", ") || "Chưa cập nhật địa chỉ",
           price: post.room?.priceMonthly ?? post.price ?? 0,
           deposit: post.room?.priceMonthly ?? 0,
           image: post.images?.[0]?.imageUrl ?? "/images/default-room.svg",
@@ -187,10 +202,26 @@ function RoomsDiscoveryContent() {
         };
       }));
     }).catch(() => {
+      if (!active) return;
       setRooms([]);
       setTotalPages(1);
+      setSearchFailure({
+        key: searchKey,
+        message: "Không thể tải kết quả tìm kiếm. Vui lòng thử lại.",
+      });
+    }).finally(() => {
+      if (active) setCompletedSearchKey(searchKey);
     });
-  }, [keyword, district, minPrice, maxPrice, minArea, maxArea, roomTypeId, selectedAmenities, requestedQuickFilters, currentPage]);
+    return () => {
+      active = false;
+    };
+  }, [searchQuery, searchKey]);
+
+  function handleKeywordSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setKeyword(keywordInput.trim());
+    setCurrentPage(1);
+  }
 
   function handleAmenityToggle(amenity: string) {
     setSelectedAmenities((prev) =>
@@ -202,7 +233,9 @@ function RoomsDiscoveryContent() {
 
   function handleResetFilters() {
     setKeyword("");
-    setDistrict("");
+    setKeywordInput("");
+    setProvince("");
+    setWard("");
     setRoomTypeId("");
     setMinPrice(0);
     setMaxPrice(12000000);
@@ -232,19 +265,6 @@ function RoomsDiscoveryContent() {
   // Filter computation
   const filteredRooms = React.useMemo(() => {
     return rooms.filter((room) => {
-      // Keyword / Location match
-      if (keyword.trim()) {
-        const kw = keyword.toLowerCase().trim();
-        const matchTitle = room.title.toLowerCase().includes(kw);
-        const matchAddr = room.address.toLowerCase().includes(kw);
-        if (!matchTitle && !matchAddr) return false;
-      }
-
-      // District match
-      if (district && room.district !== district) {
-        return false;
-      }
-
       // Price range match
       if (room.price < minPrice || room.price > maxPrice) {
         return false;
@@ -275,7 +295,7 @@ function RoomsDiscoveryContent() {
       if (sortBy === "AREA_DESC") return b.area - a.area;
       return 0; // Default NEWEST
     });
-  }, [rooms, keyword, district, minPrice, maxPrice, minArea, maxArea, petFriendly, selectedAmenities, amenities, sortBy]);
+  }, [rooms, minPrice, maxPrice, minArea, maxArea, petFriendly, selectedAmenities, amenities, sortBy]);
   const selectedRoomType = roomTypes.find((type) => type.id === roomTypeId);
 
   return (
@@ -319,18 +339,22 @@ function RoomsDiscoveryContent() {
         {/* =======================================================================
             2. TOP KEYWORD SEARCH BAR (Figma Node 44:62684)
         ======================================================================== */}
-        <div className="bg-white p-3.5 rounded-[12px] border border-[#e2e7e1] shadow-xs flex flex-col sm:flex-row gap-3">
+        <form
+          onSubmit={handleKeywordSearch}
+          className="bg-white p-3.5 rounded-[12px] border border-[#e2e7e1] shadow-xs flex flex-col sm:flex-row gap-3"
+        >
           <div className="flex-1 flex items-center gap-3 px-3.5 py-2.5 bg-[#f7f6f2] rounded-[8px] border border-[#e2e7e1]">
             <MapPin className="size-5 text-[#15594f] shrink-0" />
             <input
               type="text"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Nhập tên đường, quận huyện, trường ĐH (VD: Bình Thạnh, HUTECH, Điện Biên Phủ)..."
+              value={keywordInput}
+              onChange={(e) => setKeywordInput(e.target.value)}
+              placeholder="Tìm tên phòng, địa chỉ, phường/xã, tỉnh/thành hoặc trường..."
               className="w-full bg-transparent text-[14px] text-[#203c37] placeholder:text-[#74817b] outline-none"
             />
           </div>
           <Button
+            type="submit"
             variant="primary"
             size="md"
             className="sm:w-36 font-semibold"
@@ -338,7 +362,13 @@ function RoomsDiscoveryContent() {
           >
             Tìm kiếm
           </Button>
-        </div>
+        </form>
+
+        {searchError && (
+          <div role="alert" className="rounded-[8px] border border-[#f1c9bf] bg-[#fbeae6] px-4 py-3 text-[14px] text-[#a4422c]">
+            {searchError}
+          </div>
+        )}
 
         {/* =======================================================================
             3. MAIN CONTENT: 2-COLUMN LAYOUT (Figma Node 44:62695)
@@ -363,23 +393,45 @@ function RoomsDiscoveryContent() {
               </button>
             </div>
 
-            {/* Filter 1: District Select */}
             <div className="space-y-2">
-              <label className="text-[12px] font-bold text-[#74817b] uppercase tracking-wider block">
-                Khu vực / Quận huyện
+              <label htmlFor="search-province" className="text-[12px] font-bold text-[#74817b] uppercase tracking-wider block">
+                Tỉnh / thành phố mới
               </label>
               <select
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
+                id="search-province"
+                value={province}
+                onChange={(event) => {
+                  setProvince(event.target.value);
+                  setWard("");
+                  setCurrentPage(1);
+                }}
                 className="w-full h-[42px] px-3 bg-[#f7f6f2] border border-[#e2e7e1] rounded-[8px] text-[13px] text-[#203c37] outline-none cursor-pointer"
               >
-                <option value="">Tất cả quận huyện</option>
-                <option value="Bình Thạnh">Quận Bình Thạnh</option>
-                <option value="Quận 1">Quận 1</option>
-                <option value="Thủ Đức">TP. Thủ Đức</option>
-                <option value="Phú Nhuận">Quận Phú Nhuận</option>
-                <option value="Tân Bình">Quận Tân Bình</option>
-                <option value="Quận 7">Quận 7</option>
+                <option value="">Tất cả tỉnh / thành phố</option>
+                {administrativeData.data.map((item) => (
+                  <option key={item.id} value={item.name.local}>{item.name.local}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="search-ward" className="text-[12px] font-bold text-[#74817b] uppercase tracking-wider block">
+                Phường / xã mới
+              </label>
+              <select
+                id="search-ward"
+                value={ward}
+                disabled={!selectedProvince}
+                onChange={(event) => {
+                  setWard(event.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full h-[42px] px-3 bg-[#f7f6f2] border border-[#e2e7e1] rounded-[8px] text-[13px] text-[#203c37] outline-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">Tất cả phường / xã</option>
+                {selectedProvince?.ward.map((item) => (
+                  <option key={item.id} value={item.name.local}>{item.name.local}</option>
+                ))}
               </select>
             </div>
 
@@ -594,11 +646,17 @@ function RoomsDiscoveryContent() {
             <div className="bg-white p-4 rounded-[12px] border border-[#e2e7e1] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
               <div>
                 <p className="text-[14px] text-[#203c37]">
-                  Tìm thấy{" "}
-                  <strong className="text-[#15594f] font-bold">
-                    {filteredRooms.length}
-                  </strong>{" "}
-                  căn phòng phù hợp
+                  {isSearching ? (
+                    "Đang tìm phòng phù hợp..."
+                  ) : (
+                    <>
+                      Tìm thấy{" "}
+                      <strong className="text-[#15594f] font-bold">
+                        {filteredRooms.length}
+                      </strong>{" "}
+                      căn phòng phù hợp
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -619,12 +677,22 @@ function RoomsDiscoveryContent() {
             </div>
 
             {/* Active Filter Chips */}
-            {(district || roomTypeId || minArea > 0 || maxArea < 500 || petFriendly || selectedAmenities.length > 0 || requestedQuickFilterLabels.length > 0) && (
+            {(keyword || province || ward || roomTypeId || minArea > 0 || maxArea < 500 || petFriendly || selectedAmenities.length > 0 || requestedQuickFilterLabels.length > 0) && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[12px] text-[#74817b]">Đang lọc:</span>
-                {district && (
+                {keyword && (
                   <Badge variant="neutral" size="sm">
-                    Khu vực: {district}
+                    Từ khóa: {keyword}
+                  </Badge>
+                )}
+                {province && (
+                  <Badge variant="neutral" size="sm">
+                    Tỉnh / thành: {province}
+                  </Badge>
+                )}
+                {ward && (
+                  <Badge variant="neutral" size="sm">
+                    Phường / xã: {ward}
                   </Badge>
                 )}
                 {roomTypeId && (
@@ -663,7 +731,11 @@ function RoomsDiscoveryContent() {
             )}
 
             {/* Room Cards Grid */}
-            {filteredRooms.length === 0 ? (
+            {isSearching ? (
+              <div role="status" className="bg-white p-12 rounded-[14px] border border-[#e2e7e1] text-center text-[14px] text-[#74817b] shadow-xs">
+                Đang tải danh sách phòng...
+              </div>
+            ) : filteredRooms.length === 0 ? (
               <div className="bg-white p-12 rounded-[14px] border border-[#e2e7e1] text-center space-y-4 shadow-xs">
                 <div className="size-14 rounded-full bg-[#f7f6f2] text-[#74817b] flex items-center justify-center mx-auto">
                   <Search className="size-6" />
@@ -673,7 +745,7 @@ function RoomsDiscoveryContent() {
                     Không tìm thấy phòng phù hợp
                   </h3>
                   <p className="text-[13px] text-[#74817b] max-w-md mx-auto">
-                    Vui lòng nới lỏng khoảng giá, thay đổi quận huyện hoặc xóa bớt các tiêu chí đã chọn.
+                    Thử thay đổi từ khóa, tỉnh/thành phố, phường/xã hoặc xóa bớt các tiêu chí lọc.
                   </p>
                 </div>
                 <Button
