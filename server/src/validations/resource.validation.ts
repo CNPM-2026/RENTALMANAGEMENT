@@ -312,7 +312,7 @@ export const reportStatusSchema = z
 
 const postWriteFields = {
   title: z.string().trim().min(3).max(200),
-  description: z.string().trim().min(10).max(10000),
+  description: z.string().trim().min(10),
   price: moneyAmount.optional(),
   postType: z.enum(['RENT_OUT', 'FIND_ROOM', 'FIND_ROOMMATE']),
   propertyId: uuid.optional(),

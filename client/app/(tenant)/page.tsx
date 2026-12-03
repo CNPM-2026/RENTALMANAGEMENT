@@ -325,7 +325,7 @@ export default function TenantHomePage() {
                   htmlFor="location"
                   className="text-[10px] font-bold text-[#74817b] uppercase tracking-wider"
                 >
-                  Khu vực / Quận huyện
+                  Khu vực theo địa giới mới
                 </label>
                 <div className="flex items-center gap-2 mt-1">
                   <MapPin className="size-4 text-[#15594f] shrink-0" />
@@ -333,7 +333,7 @@ export default function TenantHomePage() {
                     id="location"
                     name="location"
                     type="text"
-                    placeholder="Q. Bình Thạnh, Thủ Đức..."
+                    placeholder="Phường Bến Thành, TP. Hồ Chí Minh..."
                     className="w-full bg-transparent text-[13px] text-[#203c37] placeholder:text-[#74817b] outline-none"
                   />
                 </div>

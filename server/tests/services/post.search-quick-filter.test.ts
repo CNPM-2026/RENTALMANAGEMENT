@@ -46,4 +46,33 @@ describe('postService.searchPosts quick filters', () => {
     expect(serializedWhere).toContain('giờ giấc tự do');
     expect(mocks.postFindMany.mock.calls[0][0].where).toEqual(where);
   });
+
+  it('searches new province and ward address fields when a location keyword is used', async () => {
+    await postService.searchPosts({
+      keyword: 'Phường Bến Thành',
+      page: 1,
+      limit: 10,
+    });
+
+    const serializedWhere = JSON.stringify(mocks.postCount.mock.calls[0][0].where);
+    expect(serializedWhere).toContain('"province"');
+    expect(serializedWhere).toContain('"ward"');
+    expect(serializedWhere).toContain('Phường Bến Thành');
+  });
+
+  it('filters by current province and ward without requiring the legacy district', async () => {
+    await postService.searchPosts({
+      province: 'Hồ Chí Minh',
+      ward: 'Bến Thành',
+      page: 1,
+      limit: 10,
+    });
+
+    const propertyFilter = mocks.postCount.mock.calls[0][0].where.property;
+    expect(propertyFilter).toMatchObject({
+      province: { contains: 'Hồ Chí Minh', mode: 'insensitive' },
+      ward: { contains: 'Bến Thành', mode: 'insensitive' },
+    });
+    expect(propertyFilter).not.toHaveProperty('district');
+  });
 });

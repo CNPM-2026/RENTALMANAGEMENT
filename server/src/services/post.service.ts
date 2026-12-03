@@ -295,12 +295,26 @@ export const postService = {
       status: 'APPROVED',
     };
 
-    // Tìm theo từ khóa (Title hoặc Description)
-    if (keyword) {
+    // Tìm theo tiêu đề, mô tả và địa chỉ hành chính hiện hành.
+    const searchKeyword = typeof keyword === 'string' ? keyword.trim() : '';
+    if (searchKeyword) {
       andConditions.push({
         OR: [
-        { title: { contains: keyword, mode: 'insensitive' } },
-        { description: { contains: keyword, mode: 'insensitive' } },
+          { title: { contains: searchKeyword, mode: 'insensitive' } },
+          { description: { contains: searchKeyword, mode: 'insensitive' } },
+          {
+            property: {
+              is: {
+                OR: [
+                  { name: { contains: searchKeyword, mode: 'insensitive' } },
+                  { address: { contains: searchKeyword, mode: 'insensitive' } },
+                  { province: { contains: searchKeyword, mode: 'insensitive' } },
+                  { district: { contains: searchKeyword, mode: 'insensitive' } },
+                  { ward: { contains: searchKeyword, mode: 'insensitive' } },
+                ],
+              },
+            },
+          },
         ],
       });
     }
@@ -441,7 +455,7 @@ export const postService = {
       include: {
         images: true,
         author: { select: { id: true, fullName: true, avatarUrl: true, phone: true } },
-        property: { select: { name: true, address: true, province: true, district: true, latitude: true, longitude: true } },
+        property: { select: { name: true, address: true, province: true, district: true, ward: true, latitude: true, longitude: true } },
         room: { include: { roomType: true, roomAmenities: { include: { amenity: true } } } }
       },
       orderBy,
