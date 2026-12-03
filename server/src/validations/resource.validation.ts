@@ -23,7 +23,7 @@ export const propertySchema = z.object({
   name: z.string().trim().min(2).max(150),
   address: z.string().trim().min(5).max(300),
   province: z.string().trim().min(1).max(100),
-  district: z.string().trim().min(1).max(100),
+  district: z.string().trim().max(100),
   ward: z.string().trim().min(1).max(100),
   description: z.string().max(5000).optional(),
   rules: z.string().max(5000).optional(),
